@@ -155,7 +155,7 @@
 
   function setMomoMood(mood) {
     var img = document.querySelector(".eq-avatar-img");
-    if (img) img.src = "assets/ui/momo_" + (mood || "curious") + ".jpg";
+    if (img) img.src = "assets/ui/momo_" + (mood || "teacher") + ".png";
   }
 
   function renderQuestion() {
@@ -268,7 +268,7 @@
     btn.classList.remove("shake");
     void btn.offsetWidth;
     btn.classList.add("shake");
-    setMomoMood("sad");
+    setMomoMood("sleepy");
     document.getElementById("eq-assistant-msg").textContent = "Chưa đúng rồi! Bé thử chọn lại nhé!";
     speak(q.subject === "english" ? "Oops, try again!" : "Chưa đúng rồi, thử lại nhé!", q.lang || "vi-VN");
 
@@ -313,6 +313,7 @@
   }
 
   function runMysterySpinner() {
+    setMomoMood("amazed");
     var spinBox = document.getElementById("eq-spinner-box");
     var qBody = document.getElementById("eq-question-body");
     var spinText = document.getElementById("eq-spinner-text");

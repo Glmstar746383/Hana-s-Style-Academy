@@ -1436,7 +1436,7 @@
     if ($("btn-settings")) {
       $("btn-settings").onclick = function () {
         SoundManager.updateBtn();
-        var ver = 36;
+        var ver = 37;
         if (window.AndroidUpdater && typeof window.AndroidUpdater.getLocalVersion === "function") {
           ver = window.AndroidUpdater.getLocalVersion();
         }
@@ -1472,7 +1472,7 @@
         fetch("version.json?t=" + Date.now(), { cache: "no-store" })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 36) + ". Đang làm mới...";
+            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 37) + ". Đang làm mới...";
             setTimeout(function () { location.reload(); }, 600);
           })
           .catch(function () {

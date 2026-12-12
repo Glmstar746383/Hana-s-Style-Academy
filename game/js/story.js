@@ -33,11 +33,11 @@
     ],
     4: [
       { speaker: "Hana", avatar: "👧", text: "Cung Điện Pha Lê... Nghe đồn chỉ những nhà tạo mẫu xuất sắc mới được mời tới đây." },
-      { speaker: "Momo", mood: "happy", text: "Đừng ngại! Tủ đồ và gu thẩm mỹ của Hana đã tiến bộ rất nhiều rồi." }
+      { speaker: "Momo", mood: "amazed", text: "Đừng ngại! Tủ đồ và gu thẩm mỹ của Hana đã tiến bộ rất nhiều rồi." }
     ],
     5: [
       { speaker: "Hana", avatar: "👧", text: "Khu Vườn Cổ Tích mang nét đẹp hoài cổ dịu dàng quá đi mất!" },
-      { speaker: "Momo", mood: "curious", text: "Chú ý những chi tiết Cổ Điển và Ngọt Ngào để ghi điểm tuyệt đối nhé!" }
+      { speaker: "Momo", mood: "teacher", text: "Chú ý những chi tiết Cổ Điển và Ngọt Ngào để ghi điểm tuyệt đối nhé!" }
     ],
     6: [
       { speaker: "Hana", avatar: "👧", text: "Gió biển từ Bến Cảng Mùa Hè thổi mát rượi! Thật hợp cho những bộ cánh năng động." },
@@ -49,11 +49,11 @@
     ],
     8: [
       { speaker: "Hana", avatar: "👧", text: "Lâu Đài Ánh Trăng huyền bí quá... Cảm giác như bước vào một buổi dạ tiệc hoàng gia." },
-      { speaker: "Momo", mood: "curious", text: "Hãy phối hợp trang sức, đầm dạ hội và trang điểm thật hài hòa!" }
+      { speaker: "Momo", mood: "teacher", text: "Hãy phối hợp trang sức, đầm dạ hội và trang điểm thật hài hòa!" }
     ],
     9: [
       { speaker: "Hana", avatar: "👧", text: "Học Viện Danh Giá là chặng áp chót trước chung kết. Ai ở đây cũng là cao thủ!" },
-      { speaker: "Momo", mood: "happy", text: "Bình tĩnh đọc kỹ gợi ý phong cách, Hana chắc chắn làm được!" }
+      { speaker: "Momo", mood: "teacher", text: "Bình tĩnh đọc kỹ gợi ý phong cách, Hana chắc chắn làm được!" }
     ],
     10: [
       { speaker: "Hana", avatar: "👧", text: "Đỉnh Cao Sàn Diễn! Vương miện Nữ Hoàng Thời Trang đang ở ngay trước mắt rồi!" },
@@ -91,7 +91,7 @@
       });
       lines.push({
         speaker: "Momo",
-        mood: "curious",
+        mood: "teacher",
         text: "Hana nhớ chọn đồ hợp " + pStyle + " và " + sStyle + " rồi bấm Hoàn Thành để chấm điểm nhé!"
       });
     }
@@ -159,7 +159,7 @@
         if (momoBadge && oppHost) {
           if (isMomo || !cfg.oppOutfit) {
             var momoImg = document.getElementById("story-momo-img");
-            if (momoImg) momoImg.src = "assets/ui/momo_" + (line.mood || "happy") + ".jpg";
+            if (momoImg) momoImg.src = "assets/ui/momo_" + (line.mood || "happy") + ".png";
             momoBadge.classList.remove("hidden");
             oppHost.classList.add("hidden");
           } else {
