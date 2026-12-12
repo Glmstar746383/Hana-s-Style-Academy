@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ff8dad" />
   <title>Đấu Trường Thời Trang</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=29" />
+  <link rel="stylesheet" href="css/style.css?v=30" />
 </head>
 <body>
   <div id="app">
@@ -305,15 +305,26 @@
         <button id="btn-close-hint" class="btn-primary">Đã hiểu</button>
       </div>
     </div>
+    <!-- Confirmation Modal (Buy / Ready for Battle) -->
+    <div id="confirm-modal" class="modal hidden">
+      <div class="modal-card confirm-card">
+        <h3 id="confirm-title">Xác nhận</h3>
+        <p id="confirm-msg"></p>
+        <div class="modal-actions">
+          <button id="btn-confirm-cancel" class="btn-secondary">Hủy</button>
+          <button id="btn-confirm-ok" class="btn-primary">Đồng ý</button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script src="data/catalog.js?v=29"></script>
-  <script src="data/levels.js?v=29"></script>
-  <script src="data/curriculum_grade2_all.js?v=29"></script>
-  <script src="js/anime-character.js?v=29"></script>
-  <script src="js/story.js?v=29"></script>
-  <script src="js/study-quiz.js?v=29"></script>
-  <script src="js/app.js?v=29"></script>
+  <script src="data/catalog.js?v=30"></script>
+  <script src="data/levels.js?v=30"></script>
+  <script src="data/curriculum_grade2_all.js?v=30"></script>
+  <script src="js/anime-character.js?v=30"></script>
+  <script src="js/story.js?v=30"></script>
+  <script src="js/study-quiz.js?v=30"></script>
+  <script src="js/app.js?v=30"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

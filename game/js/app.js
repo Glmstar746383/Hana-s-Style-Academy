@@ -27,12 +27,6 @@
           }
         }
       }, { passive: true });
-      document.addEventListener("click", function (ev) {
-        var t = ev.target;
-        if (t && t.closest && t.closest("button") && !t.closest("#btn-audio-toggle")) {
-          self.playSfx("btn_normal");
-        }
-      });
     },
     updateBtn: function () {
       var img = document.getElementById("audio-icon-img");
@@ -394,27 +388,33 @@
     var scrollEl = $("map-scroll");
     if (!scrollEl || scrollEl._scrollBound) return;
     scrollEl._scrollBound = true;
+    var scrollTicking = false;
     scrollEl.addEventListener("scroll", function () {
-      var ranges = state.mapChapterRanges;
-      if (!ranges || !ranges.length) return;
-      var midY = scrollEl.scrollTop + scrollEl.clientHeight * 0.5;
-      var bestIdx = 0;
-      var bestDist = Infinity;
-      for (var i = 0; i < ranges.length; i++) {
-        var r = ranges[i];
-        if (midY >= r.topY && midY <= r.bottomY) {
-          bestIdx = i;
-          break;
+      if (scrollTicking) return;
+      scrollTicking = true;
+      requestAnimationFrame(function () {
+        scrollTicking = false;
+        var ranges = state.mapChapterRanges;
+        if (!ranges || !ranges.length) return;
+        var midY = scrollEl.scrollTop + scrollEl.clientHeight * 0.5;
+        var bestIdx = 0;
+        var bestDist = Infinity;
+        for (var i = 0; i < ranges.length; i++) {
+          var r = ranges[i];
+          if (midY >= r.topY && midY <= r.bottomY) {
+            bestIdx = i;
+            break;
+          }
+          var dist = Math.min(Math.abs(midY - r.topY), Math.abs(midY - r.bottomY));
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+          }
         }
-        var dist = Math.min(Math.abs(midY - r.topY), Math.abs(midY - r.bottomY));
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestIdx = i;
+        if (state.mapChapter !== bestIdx + 1) {
+          updateChapterHeader(bestIdx);
         }
-      }
-      if (state.mapChapter !== bestIdx + 1) {
-        updateChapterHeader(bestIdx);
-      }
+      });
     }, { passive: true });
   }
 
@@ -423,11 +423,8 @@
     var y = state.mapNodeY && state.mapNodeY[lvId];
     if (!scrollEl || typeof y !== "number") return;
     var targetTop = Math.max(0, y - scrollEl.clientHeight * 0.55);
-    if (instant) {
-      var prev = scrollEl.style.scrollBehavior;
-      scrollEl.style.scrollBehavior = "auto";
-      scrollEl.scrollTop = targetTop;
-      scrollEl.style.scrollBehavior = prev || "";
+    if (scrollEl.scrollTo) {
+      scrollEl.scrollTo({ top: targetTop, behavior: instant ? "auto" : "smooth" });
     } else {
       scrollEl.scrollTop = targetTop;
     }
@@ -443,21 +440,64 @@
     renderMapChapter(focusLv);
   }
 
+  function refreshMapNodesState() {
+    var nodesEl = $("map-nodes");
+    if (!nodesEl) return;
+    var btns = nodesEl.querySelectorAll(".map-node");
+    for (var i = 0; i < btns.length; i++) {
+      var btn = btns[i];
+      var lvId = Number(btn.getAttribute("data-level"));
+      var lv = state.levelsById[lvId];
+      if (!lv) continue;
+      var isUnlocked = lvId <= state.save.unlockedLevel;
+      var isCurrent = lvId === state.save.unlockedLevel;
+      var stars = state.save.starsByLevel[lvId] || 0;
+
+      btn.className = "map-node" +
+        (isCurrent ? " current" : (isUnlocked ? " cleared" : " locked")) +
+        (lv.isBoss ? " boss" : "");
+
+      var starsEl = btn.querySelector(".node-stars");
+      var starsText = "";
+      if (isUnlocked && stars > 0) {
+        for (var s = 0; s < 3; s++) starsText += s < stars ? "⭐" : "☆";
+      } else if (!isUnlocked) {
+        starsText = "🔒";
+      }
+      if (starsText) {
+        if (!starsEl) {
+          starsEl = document.createElement("span");
+          starsEl.className = "node-stars";
+          btn.appendChild(starsEl);
+        }
+        starsEl.textContent = starsText;
+      } else if (starsEl) {
+        starsEl.parentNode.removeChild(starsEl);
+      }
+    }
+  }
+
   function renderMapChapter(focusLv) {
+    if (state.mapBuilt) {
+      refreshMapNodesState();
+      setTimeout(function () {
+        scrollToLevelNode(focusLv || state.save.unlockedLevel || 1, true);
+      }, 20);
+      return;
+    }
+
     var totalLevels = state.levels.length;
     var numChapters = state.chapters.length;
     var stepY = 64;
     var chapterGap = 48;
     var totalH = 120 + (totalLevels - 1) * stepY + (numChapters - 1) * chapterGap + 90;
 
-    var scrollEl = $("map-scroll");
     var canvasEl = $("map-canvas");
     var svg = $("map-svg");
     var nodesEl = $("map-nodes");
 
     canvasEl.style.height = totalH + "px";
-    svg.setAttribute("viewBox", "0 0 340 " + totalH);
-    svg.innerHTML = "";
+    if (svg) svg.style.display = "none";
     nodesEl.innerHTML = "";
 
     state.mapNodeY = {};
@@ -473,36 +513,60 @@
       coords.push({ x: x, y: y });
     }
 
-    // Build single smooth SVG path
-    var d = "M " + coords[0].x + " " + coords[0].y;
-    for (var j = 1; j < coords.length; j++) {
-      var p0 = coords[j - 1];
-      var p1 = coords[j];
-      var midY = (p0.y + p1.y) / 2;
-      d += " C " + p0.x + " " + midY + ", " + p1.x + " " + midY + ", " + p1.x + " " + p1.y;
-    }
-
-    var roadBorder = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    roadBorder.setAttribute("d", d);
-    roadBorder.setAttribute("fill", "none");
-    roadBorder.setAttribute("stroke", "#ffffff");
-    roadBorder.setAttribute("stroke-width", "20");
-    roadBorder.setAttribute("stroke-linecap", "round");
-    svg.appendChild(roadBorder);
-
-    var roadInner = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    roadInner.setAttribute("d", d);
-    roadInner.setAttribute("fill", "none");
-    roadInner.setAttribute("stroke", "#ff7eb3");
-    roadInner.setAttribute("stroke-width", "12");
-    roadInner.setAttribute("stroke-dasharray", "14 10");
-    roadInner.setAttribute("stroke-linecap", "round");
-    svg.appendChild(roadInner);
-
-    // Chapter banners
+    // Split road into 10 lightweight per-chapter SVG chunks instead of 1 giant 13,400px SVG
+    var svgFrag = document.createDocumentFragment();
     for (var c = 0; c < numChapters; c++) {
-      var ch = state.chapters[c];
-      var firstIdx = c * 20;
+      var startIdx = c * 20;
+      var endIdx = Math.min(totalLevels - 1, startIdx + 19);
+      var hasNext = endIdx + 1 < totalLevels;
+      var segLastIdx = hasNext ? endIdx + 1 : endIdx;
+
+      var minY = coords[segLastIdx].y - 30;
+      var maxY = coords[startIdx].y + 30;
+      var chunkH = Math.max(100, maxY - minY);
+
+      var chunkSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      chunkSvg.setAttribute("class", "map-svg-chunk");
+      chunkSvg.setAttribute("viewBox", "0 0 340 " + chunkH);
+      chunkSvg.style.top = minY + "px";
+      chunkSvg.style.height = chunkH + "px";
+
+      var d = "M " + coords[startIdx].x + " " + (coords[startIdx].y - minY);
+      for (var j = startIdx + 1; j <= segLastIdx; j++) {
+        var p0 = coords[j - 1];
+        var p1 = coords[j];
+        var y0 = p0.y - minY;
+        var y1 = p1.y - minY;
+        var midY = (y0 + y1) / 2;
+        d += " C " + p0.x + " " + midY + ", " + p1.x + " " + midY + ", " + p1.x + " " + y1;
+      }
+
+      var roadBorder = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      roadBorder.setAttribute("d", d);
+      roadBorder.setAttribute("fill", "none");
+      roadBorder.setAttribute("stroke", "#ffffff");
+      roadBorder.setAttribute("stroke-width", "20");
+      roadBorder.setAttribute("stroke-linecap", "round");
+      chunkSvg.appendChild(roadBorder);
+
+      var roadInner = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      roadInner.setAttribute("d", d);
+      roadInner.setAttribute("fill", "none");
+      roadInner.setAttribute("stroke", "#ff7eb3");
+      roadInner.setAttribute("stroke-width", "12");
+      roadInner.setAttribute("stroke-dasharray", "14 10");
+      roadInner.setAttribute("stroke-linecap", "round");
+      chunkSvg.appendChild(roadInner);
+
+      svgFrag.appendChild(chunkSvg);
+    }
+    canvasEl.insertBefore(svgFrag, nodesEl);
+
+    // Chapter banners + 200 level nodes in one fragment
+    var nodeFrag = document.createDocumentFragment();
+    for (var chI = 0; chI < numChapters; chI++) {
+      var ch = state.chapters[chI];
+      var firstIdx = chI * 20;
       var lastIdx = Math.min(totalLevels - 1, firstIdx + 19);
       var firstPos = coords[firstIdx];
       var lastPos = coords[lastIdx];
@@ -512,10 +576,9 @@
       banner.className = "map-chapter-banner";
       banner.style.top = (firstPos.y + 38) + "px";
       banner.textContent = "Chương " + ch.id + ": " + ch.name + " (Ải " + ch.startLevel + "–" + ch.endLevel + ")";
-      nodesEl.appendChild(banner);
+      nodeFrag.appendChild(banner);
     }
 
-    // Place all 200 level nodes
     for (var k = 0; k < totalLevels; k++) {
       (function (idx) {
         var lvId = idx + 1;
@@ -550,20 +613,33 @@
 
         btn.innerHTML = crownHtml + "<span>" + lvId + "</span>" + starsHtml;
         btn.onclick = function () {
-          if (!isUnlocked) {
+          if (lvId > state.save.unlockedLevel) {
             alert("Hãy vượt qua ải " + (lvId - 1) + " để mở khóa ải " + lvId + "!");
             return;
           }
+          SoundManager.playSfx("btn_normal");
           openLevelModal(lv);
         };
-        nodesEl.appendChild(btn);
+        nodeFrag.appendChild(btn);
       })(k);
     }
+    nodesEl.appendChild(nodeFrag);
+    state.mapBuilt = true;
 
     bindMapScrollListener();
     setTimeout(function () {
       scrollToLevelNode(focusLv || state.save.unlockedLevel || 1, true);
     }, 20);
+  }
+
+  var pendingConfirmAction = null;
+
+  function openConfirm(title, message, okText, onConfirm) {
+    $("confirm-title").textContent = title || "Xác nhận";
+    $("confirm-msg").textContent = message || "";
+    $("btn-confirm-ok").textContent = okText || "Đồng ý";
+    pendingConfirmAction = typeof onConfirm === "function" ? onConfirm : null;
+    $("confirm-modal").classList.remove("hidden");
   }
 
   function getItemCoinPrice(item) {
@@ -773,12 +849,20 @@
               alert("Bạn cần " + price + " 🪙 để mua món này!");
               return;
             }
-            state.save.coins -= price;
-            state.save.ownedItems[item.id] = true;
-            SoundManager.playSfx("btn_buy");
-            persistSave();
-            updateHud();
-            renderShopGrid();
+            openConfirm(
+              "Xác nhận mua đồ",
+              "Bạn có chắc muốn mua \"" + item.name + "\" với giá " + price + " 🪙 không?",
+              "Mua ngay",
+              function () {
+                if (state.save.coins < price) return;
+                state.save.coins -= price;
+                state.save.ownedItems[item.id] = true;
+                SoundManager.playSfx("btn_buy");
+                persistSave();
+                updateHud();
+                renderShopGrid();
+              }
+            );
           };
         }
         grid.appendChild(card);
@@ -859,6 +943,7 @@
     grid.innerHTML = "";
     var items = state.itemsByCat[state.currentCategory] || [];
     var equippedId = state.playerOutfit[state.currentCategory];
+    var frag = document.createDocumentFragment();
 
     for (var i = 0; i < items.length; i++) {
       (function (item) {
@@ -866,9 +951,7 @@
         var equipped = equippedId === item.id;
         var card = document.createElement("div");
         card.className = "nikki-item-card" + (equipped ? " equipped" : "") + (owned ? "" : " locked-item");
-
-        var hearts = "";
-        for (var q = 0; q < item.quality; q++) hearts += "♥";
+        card.setAttribute("data-item-id", item.id);
 
         var priceTag = owned
           ? ""
@@ -887,24 +970,43 @@
         card.onclick = function () {
           onStudioItemClick(item);
         };
-        grid.appendChild(card);
+        frag.appendChild(card);
       })(items[i]);
+    }
+    grid.appendChild(frag);
+  }
+
+  function syncItemGridSelection() {
+    var grid = $("item-grid");
+    if (!grid) return;
+    var equippedId = state.playerOutfit[state.currentCategory];
+    var cards = grid.querySelectorAll(".nikki-item-card");
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var iid = card.getAttribute("data-item-id");
+      var owned = !!state.save.ownedItems[iid];
+      var equipped = equippedId === iid;
+      card.classList.toggle("equipped", equipped);
+      card.classList.toggle("locked-item", !owned);
+
+      var badge = card.querySelector(".nikki-check-badge");
+      if (equipped && !badge) {
+        badge = document.createElement("span");
+        badge.className = "nikki-check-badge";
+        badge.textContent = "✓";
+        card.insertBefore(badge, card.firstChild);
+      } else if (!equipped && badge) {
+        badge.parentNode.removeChild(badge);
+      }
+
+      if (owned) {
+        var priceEl = card.querySelector(".nikki-item-price");
+        if (priceEl) priceEl.parentNode.removeChild(priceEl);
+      }
     }
   }
 
-  function onStudioItemClick(item) {
-    if (!state.save.ownedItems[item.id]) {
-      var price = getItemCoinPrice(item);
-      if (state.save.coins < price) {
-        alert("Bạn chưa sở hữu món này (cần " + price + " 🪙). Hãy vào Cửa Hàng hoặc đấu ải để kiếm thêm!");
-        return;
-      }
-      state.save.coins -= price;
-      state.save.ownedItems[item.id] = true;
-      persistSave();
-      updateHud();
-    }
-
+  function equipStudioItem(item) {
     if (state.playerOutfit[item.category] === item.id) {
       if (["wings", "headwear", "earrings", "necklace", "glasses", "bag", "socks", "blush"].indexOf(item.category) !== -1) {
         delete state.playerOutfit[item.category];
@@ -919,10 +1021,36 @@
       }
     }
 
-    renderItemGrid();
-    SoundManager.playSfx("camera");
+    syncItemGridSelection();
     if (window.StudyQuiz) window.StudyQuiz.speakWardrobeItem(item);
     state.studioActor.render(state.catalog, state.playerOutfit, 0.34);
+  }
+
+  function onStudioItemClick(item) {
+    if (!state.save.ownedItems[item.id]) {
+      var price = getItemCoinPrice(item);
+      if (state.save.coins < price) {
+        alert("Bạn chưa sở hữu món này (cần " + price + " 🪙). Hãy vào Cửa Hàng hoặc đấu ải để kiếm thêm!");
+        return;
+      }
+      openConfirm(
+        "Xác nhận mua đồ",
+        "Bạn có chắc muốn mua \"" + item.name + "\" với giá " + price + " 🪙 không?",
+        "Mua ngay",
+        function () {
+          if (state.save.coins < price) return;
+          state.save.coins -= price;
+          state.save.ownedItems[item.id] = true;
+          SoundManager.playSfx("btn_buy");
+          persistSave();
+          updateHud();
+          equipStudioItem(item);
+        }
+      );
+      return;
+    }
+
+    equipStudioItem(item);
   }
 
   /* ---------------- SCORING & BATTLE ---------------- */
@@ -1259,9 +1387,26 @@
     $("btn-close-hint").onclick = function () {
       $("hint-modal").classList.add("hidden");
     };
+    $("btn-confirm-cancel").onclick = function () {
+      pendingConfirmAction = null;
+      $("confirm-modal").classList.add("hidden");
+    };
+    $("btn-confirm-ok").onclick = function () {
+      var fn = pendingConfirmAction;
+      pendingConfirmAction = null;
+      $("confirm-modal").classList.add("hidden");
+      if (fn) fn();
+    };
     $("btn-battle").onclick = function () {
-      SoundManager.playSfx("camera");
-      startBattle();
+      openConfirm(
+        "Xác nhận lên sàn",
+        "Hana đã phối đồ xong và chắc chắn muốn thi đấu chưa?",
+        "Chắc chắn",
+        function () {
+          SoundManager.playSfx("camera");
+          startBattle();
+        }
+      );
     };
 
     // Battle result buttons

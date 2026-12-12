@@ -156,9 +156,13 @@
       this.canvas.height = ch;
     }
 
-    var itemsById = {};
-    for (var i = 0; i < catalog.items.length; i++) {
-      itemsById[catalog.items[i].id] = catalog.items[i];
+    var itemsById = catalog._itemsById;
+    if (!itemsById) {
+      itemsById = {};
+      for (var i = 0; i < catalog.items.length; i++) {
+        itemsById[catalog.items[i].id] = catalog.items[i];
+      }
+      catalog._itemsById = itemsById;
     }
 
     var layers = [];
