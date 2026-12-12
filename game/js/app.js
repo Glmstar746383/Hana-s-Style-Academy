@@ -634,12 +634,32 @@
 
   var pendingConfirmAction = null;
 
+  function ensureConfirmModal() {
+    if ($("confirm-modal")) return;
+    var root = $("app") || document.body;
+    if (!root) return;
+    var wrap = document.createElement("div");
+    wrap.id = "confirm-modal";
+    wrap.className = "modal hidden";
+    wrap.innerHTML =
+      '<div class="modal-card confirm-card">' +
+        '<h3 id="confirm-title">Xác nhận</h3>' +
+        '<p id="confirm-msg"></p>' +
+        '<div class="modal-actions">' +
+          '<button id="btn-confirm-cancel" class="btn-secondary">Hủy</button>' +
+          '<button id="btn-confirm-ok" class="btn-primary">Đồng ý</button>' +
+        '</div>' +
+      '</div>';
+    root.appendChild(wrap);
+  }
+
   function openConfirm(title, message, okText, onConfirm) {
-    $("confirm-title").textContent = title || "Xác nhận";
-    $("confirm-msg").textContent = message || "";
-    $("btn-confirm-ok").textContent = okText || "Đồng ý";
+    ensureConfirmModal();
+    if ($("confirm-title")) $("confirm-title").textContent = title || "Xác nhận";
+    if ($("confirm-msg")) $("confirm-msg").textContent = message || "";
+    if ($("btn-confirm-ok")) $("btn-confirm-ok").textContent = okText || "Đồng ý";
     pendingConfirmAction = typeof onConfirm === "function" ? onConfirm : null;
-    $("confirm-modal").classList.remove("hidden");
+    if ($("confirm-modal")) $("confirm-modal").classList.remove("hidden");
   }
 
   function getItemCoinPrice(item) {
@@ -1387,16 +1407,21 @@
     $("btn-close-hint").onclick = function () {
       $("hint-modal").classList.add("hidden");
     };
-    $("btn-confirm-cancel").onclick = function () {
-      pendingConfirmAction = null;
-      $("confirm-modal").classList.add("hidden");
-    };
-    $("btn-confirm-ok").onclick = function () {
-      var fn = pendingConfirmAction;
-      pendingConfirmAction = null;
-      $("confirm-modal").classList.add("hidden");
-      if (fn) fn();
-    };
+    ensureConfirmModal();
+    if ($("btn-confirm-cancel")) {
+      $("btn-confirm-cancel").onclick = function () {
+        pendingConfirmAction = null;
+        if ($("confirm-modal")) $("confirm-modal").classList.add("hidden");
+      };
+    }
+    if ($("btn-confirm-ok")) {
+      $("btn-confirm-ok").onclick = function () {
+        var fn = pendingConfirmAction;
+        pendingConfirmAction = null;
+        if ($("confirm-modal")) $("confirm-modal").classList.add("hidden");
+        if (fn) fn();
+      };
+    }
     $("btn-battle").onclick = function () {
       openConfirm(
         "Xác nhận lên sàn",

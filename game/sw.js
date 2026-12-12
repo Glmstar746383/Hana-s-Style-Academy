@@ -1,4 +1,4 @@
-const CACHE_NAME = "hana-style-v30";
+const CACHE_NAME = "hana-style-v31";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

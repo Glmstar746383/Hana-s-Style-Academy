@@ -91,6 +91,7 @@ public class MainActivity extends Activity {
         });
 
         if (isOnline()) {
+            settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
             webView.loadUrl(LIVE_URL);
         } else {
             fellBackToOffline = true;
