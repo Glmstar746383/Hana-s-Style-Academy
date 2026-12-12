@@ -682,7 +682,7 @@
         btn.innerHTML = crownHtml + "<span>" + lvId + "</span>" + starsHtml;
         btn.onclick = function () {
           if (lvId > state.save.unlockedLevel) {
-            alert("Em Hana hãy vượt qua ải " + (lvId - 1) + " để mở khóa ải " + lvId + " nhé!");
+            openNotice("Ải chưa mở khóa", "Em Hana hãy vượt qua ải " + (lvId - 1) + " để mở khóa ải " + lvId + " nhé!");
             return;
           }
           SoundManager.playSfx("btn_normal");
@@ -725,8 +725,19 @@
     ensureConfirmModal();
     if ($("confirm-title")) $("confirm-title").textContent = title || "Xác nhận";
     if ($("confirm-msg")) $("confirm-msg").textContent = message || "";
+    if ($("btn-confirm-cancel")) $("btn-confirm-cancel").classList.remove("hidden");
     if ($("btn-confirm-ok")) $("btn-confirm-ok").textContent = okText || "Đồng ý";
     pendingConfirmAction = typeof onConfirm === "function" ? onConfirm : null;
+    if ($("confirm-modal")) $("confirm-modal").classList.remove("hidden");
+  }
+
+  function openNotice(title, message, okText) {
+    ensureConfirmModal();
+    if ($("confirm-title")) $("confirm-title").textContent = title || "Thông báo";
+    if ($("confirm-msg")) $("confirm-msg").textContent = message || "";
+    if ($("btn-confirm-cancel")) $("btn-confirm-cancel").classList.add("hidden");
+    if ($("btn-confirm-ok")) $("btn-confirm-ok").textContent = okText || "Đã hiểu";
+    pendingConfirmAction = null;
     if ($("confirm-modal")) $("confirm-modal").classList.remove("hidden");
   }
 
@@ -850,7 +861,7 @@
   function openEnglishQuizForHearts() {
     refreshDailyStamina();
     if ((state.save.dailyQuizRefills || 0) >= MAX_QUIZ_REFILLS_PER_DAY) {
-      alert("Hôm nay Hana đã hoàn thành đủ 10/10 lượt học hồi Tim rồi! Ngày mai năng lượng sẽ tự động hồi lại 15 Tim nhé.");
+      openNotice("Hết lượt học hôm nay", "Hôm nay em Hana đã hoàn thành đủ 10/10 lượt học hồi Tim rồi! Ngày mai năng lượng sẽ tự động hồi lại 15 Tim nhé.");
       return;
     }
     if (window.StudyQuiz) {
@@ -1004,7 +1015,7 @@
           buyBtn.onclick = function () {
             var price = getItemCoinPrice(item);
             if (state.save.coins < price) {
-              alert("Em Hana cần " + price + " 🪙 để mua món này nhé!");
+              openNotice("Chưa đủ Xu Vàng", "Em Hana cần " + price + " 🪙 để mua món này nhé! Hãy đấu ải để kiếm thêm xu.");
               return;
             }
             openConfirm(
@@ -1188,7 +1199,7 @@
     if (!state.save.ownedItems[item.id]) {
       var price = getItemCoinPrice(item);
       if (state.save.coins < price) {
-        alert("Em Hana chưa sở hữu món này (cần " + price + " 🪙). Hãy vào Cửa Hàng hoặc đấu ải để kiếm thêm nhé!");
+        openNotice("Chưa đủ Xu Vàng", "Em Hana chưa sở hữu món này (cần " + price + " 🪙). Hãy vào Cửa Hàng hoặc đấu ải để kiếm thêm nhé!");
         return;
       }
       openConfirm(
@@ -1425,7 +1436,7 @@
     if ($("btn-settings")) {
       $("btn-settings").onclick = function () {
         SoundManager.updateBtn();
-        var ver = 35;
+        var ver = 36;
         if (window.AndroidUpdater && typeof window.AndroidUpdater.getLocalVersion === "function") {
           ver = window.AndroidUpdater.getLocalVersion();
         }
@@ -1461,7 +1472,7 @@
         fetch("version.json?t=" + Date.now(), { cache: "no-store" })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 35) + ". Đang làm mới...";
+            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 36) + ". Đang làm mới...";
             setTimeout(function () { location.reload(); }, 600);
           })
           .catch(function () {
@@ -1522,6 +1533,8 @@
       $("btn-avatar-upload").onclick = function () {
         if (window.AndroidAvatar && typeof window.AndroidAvatar.pickFromGallery === "function") {
           window.AndroidAvatar.pickFromGallery();
+        } else if (location.hostname === "hana.local") {
+          openNotice("Cần cập nhật APK", "Em hãy cài file HanaStyleAcademy.apk bản mới nhất (v36) để dùng tính năng chọn ảnh từ máy nhé!");
         } else if ($("avatar-file-input")) {
           $("avatar-file-input").click();
         }
@@ -1537,6 +1550,8 @@
       $("btn-avatar-camera").onclick = function () {
         if (window.AndroidAvatar && typeof window.AndroidAvatar.captureFromCamera === "function") {
           window.AndroidAvatar.captureFromCamera();
+        } else if (location.hostname === "hana.local") {
+          openNotice("Cần cập nhật APK", "Em hãy cài file HanaStyleAcademy.apk bản mới nhất (v36) để dùng tính năng chụp ảnh trực tiếp nhé!");
         } else if ($("avatar-camera-input")) {
           $("avatar-camera-input").click();
         }
@@ -1637,7 +1652,7 @@
     $("btn-save-wardrobe").onclick = function () {
       state.save.homeOutfit = cloneOutfit(state.playerOutfit);
       persistSave();
-      alert("Đã lưu trang phục cho em Hana rồi!");
+      openNotice("Đã lưu trang phục", "Đã lưu trang phục mới cho em Hana rồi!", "Tuyệt vời");
       openHome();
     };
     $("btn-hint").onclick = function () {

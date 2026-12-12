@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
     private static final String VIRTUAL_HOST = "hana.local";
     private static final String START_URL = "https://hana.local/index.html";
     private static final String REMOTE_BASE = "https://glmstar746383.github.io/Hana-s-Style-Academy/";
-    private static final int BUNDLED_VERSION = 34;
+    private static final int BUNDLED_VERSION = 36;
     private static final String PREFS_NAME = "hana_updater_prefs";
     private static final String KEY_LOCAL_VERSION = "local_version";
 
@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private boolean ttsReady = false;
     private volatile boolean updating = false;
     private ValueCallback<Uri[]> filePathCallback;
+    private volatile String pendingAvatarDataUrl = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -198,9 +199,17 @@ public class MainActivity extends Activity {
     }
 
     private void launchNativeGallery() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                picker.setType("image/*");
+                startActivityForResult(picker, REQ_AVATAR_GALLERY);
+                return;
+            } catch (Exception ignored) {}
+        }
         try {
-            Intent pick = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            pick.setType("image/*");
+            Intent pick = new Intent(Intent.ACTION_PICK);
+            pick.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
             startActivityForResult(pick, REQ_AVATAR_GALLERY);
         } catch (Exception e) {
             try {
@@ -262,9 +271,16 @@ public class MainActivity extends Activity {
             scaled.compress(Bitmap.CompressFormat.JPEG, 85, bos);
             String b64 = Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
             String dataUrl = "data:image/jpeg;base64," + b64;
+            pendingAvatarDataUrl = dataUrl;
             runOnUiThread(() -> {
                 if (webView != null) {
-                    webView.evaluateJavascript("if(window.onNativeAvatarPicked)window.onNativeAvatarPicked(" + JSONObject.quote(dataUrl) + ");", null);
+                    webView.postDelayed(() -> {
+                        if (pendingAvatarDataUrl != null && webView != null) {
+                            String url = pendingAvatarDataUrl;
+                            pendingAvatarDataUrl = null;
+                            webView.evaluateJavascript("if(window.onNativeAvatarPicked)window.onNativeAvatarPicked(" + JSONObject.quote(url) + ");", null);
+                        }
+                    }, 150);
                 }
             });
         } catch (Exception ignored) {}
@@ -297,6 +313,15 @@ public class MainActivity extends Activity {
             webView.onResume();
             webView.resumeTimers();
             webView.evaluateJavascript("if(window.onAppBackgrounded)window.onAppBackgrounded(false);", null);
+            if (pendingAvatarDataUrl != null) {
+                webView.postDelayed(() -> {
+                    if (pendingAvatarDataUrl != null && webView != null) {
+                        String url = pendingAvatarDataUrl;
+                        pendingAvatarDataUrl = null;
+                        webView.evaluateJavascript("if(window.onNativeAvatarPicked)window.onNativeAvatarPicked(" + JSONObject.quote(url) + ");", null);
+                    }
+                }, 150);
+            }
         }
     }
 
