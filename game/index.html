@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ff8dad" />
   <title>Đấu Trường Thời Trang</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=31" />
+  <link rel="stylesheet" href="css/style.css?v=32" />
 </head>
 <body>
   <div id="app">
@@ -21,9 +21,14 @@
         <span id="header-title">Hana</span>
       </div>
       <div class="hud-stats">
-        <button id="btn-audio-toggle" class="stat-pill audio-pill" title="Bật/Tắt âm thanh"><img id="audio-icon-img" src="assets/ui/icon_sound.png" alt="Sound" /></button>
         <button id="hud-stamina-btn" class="stat-pill stamina-pill" title="Năng lượng (15 mặc định / 25 tối đa)">❤️ <strong id="stamina-count">15/15</strong></button>
         <span class="stat-pill coin-pill">🪙 <strong id="coin-count">300</strong></span>
+        <button id="btn-settings" class="stat-pill settings-pill" title="Cài đặt">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -69,8 +74,8 @@
           <div id="map-chapter-name" class="chapter-name">Chương 1/10: Phố Kẹo Ngọt</div>
           <div id="map-chapter-range" class="chapter-range">Ải 1 - 20</div>
         </div>
-        <button id="btn-chapter-story" class="mini-btn" title="Xem cốt truyện chương">📖 Truyện</button>
-        <button id="btn-jump-current" class="mini-btn">Hiện tại</button>
+        <button id="btn-chapter-story" class="map-pill-btn story-pill" title="Xem cốt truyện chương">📖 Truyện</button>
+        <button id="btn-jump-current" class="map-pill-btn jump-pill">📍 Hiện tại</button>
       </div>
 
       <div id="map-scroll" class="map-scroll">
@@ -257,8 +262,14 @@
         <span id="story-scene-tag" class="story-scene-tag">Chương 1 • Mở Đầu</span>
         <button id="btn-story-skip" class="nikki-pill pill-reset">Bỏ qua ⏭️</button>
       </div>
-      <div class="story-portraits">
-        <div id="story-avatar" class="story-avatar">👧</div>
+      <div class="story-rpg-stage">
+        <div id="story-left-slot" class="story-char-slot slot-left">
+          <div id="story-hana-host" class="story-laya-host"></div>
+        </div>
+        <div id="story-right-slot" class="story-char-slot slot-right">
+          <div id="story-opp-host" class="story-laya-host"></div>
+          <div id="story-momo-badge" class="story-momo-badge hidden">🐱</div>
+        </div>
       </div>
       <div class="story-box">
         <div id="story-speaker" class="story-speaker">Mina</div>
@@ -305,6 +316,31 @@
         <button id="btn-close-hint" class="btn-primary">Đã hiểu</button>
       </div>
     </div>
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-card settings-card">
+        <h3>⚙️ Cài Đặt</h3>
+        <div class="settings-list">
+          <div class="settings-row">
+            <span>Âm thanh &amp; Nhạc nền</span>
+            <button id="btn-settings-audio" class="mini-btn">🔊 Đang bật</button>
+          </div>
+          <div class="settings-row">
+            <span>Phiên bản hiện tại</span>
+            <strong id="settings-version" class="settings-ver-pill">v32 • Offline</strong>
+          </div>
+        </div>
+        <div class="settings-update-box">
+          <div class="settings-update-hint">Game chạy offline hoàn toàn. Khi có bản mới, bật WiFi/4G rồi bấm nút bên dưới để cập nhật:</div>
+          <button id="btn-check-update" class="btn-primary settings-update-btn">🔄 Kiểm tra &amp; Cập nhật</button>
+          <div id="settings-update-status" class="settings-update-status"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-settings" class="btn-secondary">Đóng</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Confirmation Modal (Buy / Ready for Battle) -->
     <div id="confirm-modal" class="modal hidden">
       <div class="modal-card confirm-card">
@@ -318,13 +354,13 @@
     </div>
   </div>
 
-  <script src="data/catalog.js?v=31"></script>
-  <script src="data/levels.js?v=31"></script>
-  <script src="data/curriculum_grade2_all.js?v=31"></script>
-  <script src="js/anime-character.js?v=31"></script>
-  <script src="js/story.js?v=31"></script>
-  <script src="js/study-quiz.js?v=31"></script>
-  <script src="js/app.js?v=31"></script>
+  <script src="data/catalog.js?v=32"></script>
+  <script src="data/levels.js?v=32"></script>
+  <script src="data/curriculum_grade2_all.js?v=32"></script>
+  <script src="js/anime-character.js?v=32"></script>
+  <script src="js/story.js?v=32"></script>
+  <script src="js/study-quiz.js?v=32"></script>
+  <script src="js/app.js?v=32"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

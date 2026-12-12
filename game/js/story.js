@@ -98,10 +98,17 @@
     return lines;
   }
 
-  function playDialogue(sceneTag, bgUrl, lines, onDone) {
+  var storyHanaActor = null;
+  var storyOppActor = null;
+
+  function playDialogue(sceneTag, bgUrl, lines, onDone, opts) {
     var overlay = document.getElementById("story-overlay");
     var tagEl = document.getElementById("story-scene-tag");
-    var avatarEl = document.getElementById("story-avatar");
+    var leftSlot = document.getElementById("story-left-slot");
+    var rightSlot = document.getElementById("story-right-slot");
+    var hanaHost = document.getElementById("story-hana-host");
+    var oppHost = document.getElementById("story-opp-host");
+    var momoBadge = document.getElementById("story-momo-badge");
     var speakerEl = document.getElementById("story-speaker");
     var textEl = document.getElementById("story-text");
     var progEl = document.getElementById("story-progress");
@@ -118,20 +125,56 @@
     }
     tagEl.textContent = sceneTag;
 
+    var cfg = opts || {};
+    if (global.AnimeCharacter && cfg.catalog) {
+      if (!storyHanaActor) storyHanaActor = new global.AnimeCharacter.AnimeActor();
+      if (!storyOppActor) storyOppActor = new global.AnimeCharacter.AnimeActor();
+      if (hanaHost && cfg.hanaOutfit) {
+        storyHanaActor.attach(hanaHost);
+        storyHanaActor.render(cfg.catalog, cfg.hanaOutfit, 0.5);
+      }
+      if (oppHost && cfg.oppOutfit) {
+        storyOppActor.attach(oppHost);
+        storyOppActor.render(cfg.catalog, cfg.oppOutfit, 0.5);
+      }
+    }
+
     var idx = 0;
     function renderLine() {
       var line = lines[idx];
-      avatarEl.textContent = line.avatar || "👧";
-      speakerEl.textContent = line.speaker || "Hana";
+      var speaker = line.speaker || "Hana";
+      speakerEl.textContent = speaker;
       textEl.textContent = line.text || "";
       progEl.textContent = (idx + 1) + " / " + lines.length;
       nextBtn.textContent = (idx === lines.length - 1) ? "Bắt đầu ▶" : "Tiếp ▶";
+
+      if (leftSlot && rightSlot) {
+        var isHana = speaker === "Hana";
+        var isMomo = speaker === "Momo";
+        leftSlot.classList.toggle("speaking", isHana);
+        leftSlot.classList.toggle("dimmed", !isHana);
+        rightSlot.classList.toggle("speaking", !isHana);
+        rightSlot.classList.toggle("dimmed", isHana);
+
+        if (momoBadge && oppHost) {
+          if (isMomo || !cfg.oppOutfit) {
+            momoBadge.textContent = line.avatar || "🐱";
+            momoBadge.classList.remove("hidden");
+            oppHost.classList.add("hidden");
+          } else {
+            momoBadge.classList.add("hidden");
+            oppHost.classList.remove("hidden");
+          }
+        }
+      }
     }
 
     function close() {
       overlay.classList.add("hidden");
       nextBtn.onclick = null;
       skipBtn.onclick = null;
+      if (storyHanaActor) storyHanaActor.detach();
+      if (storyOppActor) storyOppActor.detach();
       if (onDone) onDone();
     }
 
@@ -150,15 +193,15 @@
   }
 
   global.StoryEngine = {
-    playLevelIntro: function (lv, onDone) {
+    playLevelIntro: function (lv, onDone, opts) {
       var tag = "Ải " + lv.id + " • " + (lv.isBoss ? "Đối Đầu Boss" : lv.title);
-      playDialogue(tag, lv.bg, getLevelLines(lv), onDone);
+      playDialogue(tag, lv.bg, getLevelLines(lv), onDone, opts);
     },
-    playChapterIntro: function (ch, onDone) {
+    playChapterIntro: function (ch, onDone, opts) {
       var lines = CHAPTER_STORIES[ch.id] || [
         { speaker: "Momo", avatar: "🐱", text: "Chào mừng đến với " + ch.name + "!" }
       ];
-      playDialogue("Chương " + ch.id + " • " + ch.name, ch.bg, lines, onDone);
+      playDialogue("Chương " + ch.id + " • " + ch.name, ch.bg, lines, onDone, opts);
     },
     getPostBattleQuote: function (lv, won) {
       var opp = lv.opponent.name;

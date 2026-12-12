@@ -1,0 +1,16 @@
+{
+  "version": 32,
+  "files": [
+    "index.html",
+    "manifest.json",
+    "sw.js",
+    "css/style.css",
+    "js/anime-character.js",
+    "js/story.js",
+    "js/study-quiz.js",
+    "js/app.js",
+    "data/catalog.js",
+    "data/levels.js",
+    "data/curriculum_grade2_all.js"
+  ]
+}

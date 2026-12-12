@@ -3,6 +3,7 @@ package com.hana.styleacademy;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -11,21 +12,36 @@ import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
-    private static final String LIVE_URL = "https://glmstar746383.github.io/Hana-s-Style-Academy/";
-    private static final String OFFLINE_URL = "file:///android_asset/game/index.html";
+    private static final String VIRTUAL_HOST = "hana.local";
+    private static final String START_URL = "https://hana.local/index.html";
+    private static final String REMOTE_BASE = "https://glmstar746383.github.io/Hana-s-Style-Academy/";
+    private static final int BUNDLED_VERSION = 32;
+    private static final String PREFS_NAME = "hana_updater_prefs";
+    private static final String KEY_LOCAL_VERSION = "local_version";
 
     private WebView webView;
     private TextToSpeech tts;
     private boolean ttsReady = false;
-    private boolean fellBackToOffline = false;
+    private volatile boolean updating = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,10 +55,8 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
-        settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
@@ -65,6 +79,21 @@ public class MainActivity extends Activity {
             }
         }, "AndroidTTS");
 
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public int getLocalVersion() {
+                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+                return prefs.getInt(KEY_LOCAL_VERSION, BUNDLED_VERSION);
+            }
+
+            @JavascriptInterface
+            public void checkAndUpdate() {
+                if (updating) return;
+                updating = true;
+                new Thread(() -> runUpdateCheck()).start();
+            }
+        }, "AndroidUpdater");
+
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onJsAlert(WebView view, String url, String message, final JsResult result) {
@@ -79,23 +108,136 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request != null && request.isForMainFrame() && !fellBackToOffline) {
-                    String reqUrl = request.getUrl() != null ? request.getUrl().toString() : "";
-                    if (reqUrl.startsWith("https://")) {
-                        fellBackToOffline = true;
-                        view.loadUrl(OFFLINE_URL);
-                    }
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request == null || request.getUrl() == null) return null;
+                if (!VIRTUAL_HOST.equals(request.getUrl().getHost())) {
+                    return super.shouldInterceptRequest(view, request);
                 }
+                String path = request.getUrl().getPath();
+                if (path == null || path.isEmpty() || "/".equals(path)) {
+                    path = "index.html";
+                } else if (path.startsWith("/")) {
+                    path = path.substring(1);
+                }
+                if (path.contains("..")) return null;
+                return openLocalOrAsset(path);
             }
         });
 
-        if (isOnline()) {
-            settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
-            webView.loadUrl(LIVE_URL);
-        } else {
-            fellBackToOffline = true;
-            webView.loadUrl(OFFLINE_URL);
+        // Always boot 100% offline from local/bundled files
+        webView.loadUrl(START_URL);
+    }
+
+    private WebResourceResponse openLocalOrAsset(String relPath) {
+        String mime = guessMime(relPath);
+        String encoding = mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json") ? "UTF-8" : null;
+        try {
+            File liveFile = new File(new File(getFilesDir(), "live_game"), relPath);
+            if (liveFile.exists() && liveFile.isFile()) {
+                return new WebResourceResponse(mime, encoding, new FileInputStream(liveFile));
+            }
+            InputStream assetIn = getAssets().open("game/" + relPath);
+            return new WebResourceResponse(mime, encoding, assetIn);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String guessMime(String path) {
+        String p = path.toLowerCase(Locale.ROOT);
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".json")) return "application/json";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".mp3")) return "audio/mpeg";
+        return "application/octet-stream";
+    }
+
+    private void notifyUpdateStatus(final String status, final String message) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String js = "if(window.onAppUpdateStatus)window.onAppUpdateStatus(" +
+                JSONObject.quote(status) + "," + JSONObject.quote(message) + ");";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
+    private void runUpdateCheck() {
+        try {
+            if (!isOnline()) {
+                notifyUpdateStatus("offline", "Vui lòng bật WiFi/4G để kiểm tra cập nhật!");
+                return;
+            }
+            notifyUpdateStatus("checking", "Đang kiểm tra bản cập nhật mới...");
+
+            String manifestJson = downloadText(REMOTE_BASE + "version.json?t=" + System.currentTimeMillis());
+            JSONObject obj = new JSONObject(manifestJson);
+            int remoteVersion = obj.optInt("version", 0);
+
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            int localVersion = prefs.getInt(KEY_LOCAL_VERSION, BUNDLED_VERSION);
+            if (remoteVersion <= localVersion) {
+                notifyUpdateStatus("latest", "Game đã là bản mới nhất (v" + localVersion + ")!");
+                return;
+            }
+
+            JSONArray files = obj.optJSONArray("files");
+            if (files == null || files.length() == 0) {
+                notifyUpdateStatus("error", "Danh sách tệp cập nhật trống.");
+                return;
+            }
+
+            File liveDir = new File(getFilesDir(), "live_game");
+            for (int i = 0; i < files.length(); i++) {
+                String rel = files.optString(i, "");
+                if (rel.isEmpty() || rel.contains("..")) continue;
+                notifyUpdateStatus("downloading", "Đang tải (" + (i + 1) + "/" + files.length() + "): " + rel);
+                byte[] data = downloadBytes(REMOTE_BASE + rel + "?t=" + System.currentTimeMillis());
+                File outFile = new File(liveDir, rel);
+                File parent = outFile.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+                File tmpFile = new File(liveDir, rel + ".tmp");
+                try (FileOutputStream fos = new FileOutputStream(tmpFile)) {
+                    fos.write(data);
+                }
+                if (outFile.exists()) outFile.delete();
+                tmpFile.renameTo(outFile);
+            }
+
+            prefs.edit().putInt(KEY_LOCAL_VERSION, remoteVersion).apply();
+            notifyUpdateStatus("updated", "Đã cập nhật lên v" + remoteVersion + "! Đang tải lại...");
+            runOnUiThread(() -> {
+                if (webView != null) webView.reload();
+            });
+        } catch (Exception e) {
+            notifyUpdateStatus("error", "Không thể kết nối máy chủ cập nhật.");
+        } finally {
+            updating = false;
+        }
+    }
+
+    private String downloadText(String urlStr) throws Exception {
+        return new String(downloadBytes(urlStr), StandardCharsets.UTF_8);
+    }
+
+    private byte[] downloadBytes(String urlStr) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(15000);
+        conn.setUseCaches(false);
+        try (InputStream in = new BufferedInputStream(conn.getInputStream());
+             ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                bos.write(buf, 0, n);
+            }
+            return bos.toByteArray();
+        } finally {
+            conn.disconnect();
         }
     }
 

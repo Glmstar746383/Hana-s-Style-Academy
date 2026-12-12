@@ -31,6 +31,8 @@
     updateBtn: function () {
       var img = document.getElementById("audio-icon-img");
       if (img) img.src = this.muted ? "assets/ui/icon_sound_disable.png" : "assets/ui/icon_sound.png";
+      var btn = document.getElementById("btn-settings-audio");
+      if (btn) btn.textContent = this.muted ? "🔇 Đang tắt" : "🔊 Đang bật";
     },
     toggleMute: function () {
       this.muted = !this.muted;
@@ -740,6 +742,10 @@
     if (window.StoryEngine) {
       window.StoryEngine.playLevelIntro(lv, function () {
         openStudioForBattle(lv);
+      }, {
+        catalog: state.catalog,
+        hanaOutfit: state.save.homeOutfit,
+        oppOutfit: lv.opponent ? lv.opponent.outfit : null
       });
     } else {
       openStudioForBattle(lv);
@@ -1280,9 +1286,58 @@
 
   /* ---------------- EVENTS ---------------- */
   function bindEvents() {
-    $("btn-audio-toggle").onclick = function () {
-      SoundManager.toggleMute();
+    if ($("btn-audio-toggle")) {
+      $("btn-audio-toggle").onclick = function () {
+        SoundManager.toggleMute();
+      };
+    }
+    if ($("btn-settings")) {
+      $("btn-settings").onclick = function () {
+        SoundManager.updateBtn();
+        var ver = 32;
+        if (window.AndroidUpdater && typeof window.AndroidUpdater.getLocalVersion === "function") {
+          ver = window.AndroidUpdater.getLocalVersion();
+        }
+        if ($("settings-version")) $("settings-version").textContent = "v" + ver + " • Offline";
+        if ($("settings-update-status")) $("settings-update-status").textContent = "";
+        if ($("settings-modal")) $("settings-modal").classList.remove("hidden");
+      };
+    }
+    if ($("btn-close-settings")) {
+      $("btn-close-settings").onclick = function () {
+        if ($("settings-modal")) $("settings-modal").classList.add("hidden");
+      };
+    }
+    if ($("btn-settings-audio")) {
+      $("btn-settings-audio").onclick = function () {
+        SoundManager.toggleMute();
+      };
+    }
+    window.onAppUpdateStatus = function (status, msg) {
+      var stEl = $("settings-update-status");
+      var btn = $("btn-check-update");
+      if (stEl) stEl.textContent = msg || "";
+      if (btn) btn.disabled = (status === "checking" || status === "downloading");
     };
+    if ($("btn-check-update")) {
+      $("btn-check-update").onclick = function () {
+        if (window.AndroidUpdater && typeof window.AndroidUpdater.checkAndUpdate === "function") {
+          window.AndroidUpdater.checkAndUpdate();
+          return;
+        }
+        var stEl = $("settings-update-status");
+        if (stEl) stEl.textContent = "Đang kiểm tra bản cập nhật...";
+        fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 32) + ". Đang làm mới...";
+            setTimeout(function () { location.reload(); }, 600);
+          })
+          .catch(function () {
+            if (stEl) stEl.textContent = "Chưa có mạng hoặc đang chạy chế độ offline.";
+          });
+      };
+    }
     $("btn-back").onclick = function () {
       if (state.currentScreen === "screen-studio" && state.studioMode === "battle") {
         openMap(state.currentLevel ? state.currentLevel.chapter : undefined);
@@ -1362,7 +1417,10 @@
     $("btn-chapter-story").onclick = function () {
       var ch = state.chapters[state.mapChapter - 1];
       if (ch && window.StoryEngine) {
-        window.StoryEngine.playChapterIntro(ch);
+        window.StoryEngine.playChapterIntro(ch, null, {
+          catalog: state.catalog,
+          hanaOutfit: state.save.homeOutfit
+        });
       }
     };
 

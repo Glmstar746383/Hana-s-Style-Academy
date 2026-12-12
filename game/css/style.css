@@ -227,15 +227,64 @@ html, body {
   border-color: #f48ca8;
   cursor: pointer;
 }
-.audio-pill {
-  border-color: #dfbad0;
+.settings-pill {
   cursor: pointer;
-  padding: 3px 6px;
+  padding: 4px 7px;
+  color: #7c3853;
 }
-.audio-pill img {
-  width: 15px;
-  height: 14px;
-  object-fit: contain;
+.settings-pill svg {
+  display: block;
+}
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff4f8;
+  border: 1px solid #f2cad8;
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b2944;
+}
+.settings-ver-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #2e8b57;
+  background: #eaf9f0;
+  border: 1px solid #a9dfc0;
+  border-radius: 10px;
+  padding: 2px 8px;
+}
+.settings-update-box {
+  background: #fdf6ec;
+  border: 1px solid #edd4b2;
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+.settings-update-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: #754c29;
+  margin-bottom: 8px;
+}
+.settings-update-btn {
+  width: 100%;
+}
+.settings-update-status {
+  font-size: 11px;
+  font-weight: 700;
+  color: #843354;
+  margin-top: 6px;
+  min-height: 14px;
 }
 
 /* Screens */
@@ -984,6 +1033,30 @@ html, body {
   border-color: #eb628c;
 }
 
+.map-pill-btn {
+  border-radius: 16px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1.5px solid #fff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.story-pill {
+  background: linear-gradient(180deg, #fff6fb, #ffd9e9);
+  color: #8c3156;
+  box-shadow: 0 2px 0 #e694b4;
+}
+.jump-pill {
+  background: linear-gradient(180deg, #ff96b7, #e65787);
+  color: #fff;
+  box-shadow: 0 2px 0 #c23c69;
+  text-shadow: 0 1px 2px rgba(130, 20, 55, 0.35);
+}
+
 .mini-btn {
   background: #ffffff;
   color: #7d3854;
@@ -1323,7 +1396,7 @@ html, body {
   background: linear-gradient(180deg, rgba(255, 240, 247, 0.35) 0%, rgba(255, 245, 249, 0.15) 45%, rgba(110, 55, 85, 0.55) 100%);
   pointer-events: none;
 }
-.story-top, .story-portraits, .story-box {
+.story-top, .story-rpg-stage, .story-box {
   position: relative;
   z-index: 2;
 }
@@ -1341,26 +1414,57 @@ html, body {
   font-size: 11px;
   font-weight: 800;
 }
-.story-portraits {
+.story-rpg-stage {
   flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: 10px;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
-.story-avatar {
-  width: 112px;
-  height: 112px;
+.story-char-slot {
+  position: absolute;
+  bottom: -95px;
+  width: 210px;
+  height: 375px;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+  pointer-events: none;
+}
+.story-laya-host {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.slot-left { left: -24px; }
+.slot-right { right: -24px; }
+.story-char-slot.speaking {
+  opacity: 1;
+  transform: scale(1.04) translateY(-6px);
+  z-index: 3;
+}
+.story-char-slot.dimmed {
+  opacity: 0.48;
+  transform: scale(0.94);
+  z-index: 2;
+}
+.story-momo-badge {
+  position: absolute;
+  bottom: 112px;
+  right: 36px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, #fff6fa, #f58bad);
-  border: 4px solid #fff;
+  background: radial-gradient(circle at 30% 30%, #fff8fb, #ffbdd4);
+  border: 3.5px solid #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 56px;
-  box-shadow: 0 6px 20px rgba(145, 70, 100, 0.32);
+  font-size: 48px;
+  box-shadow: 0 6px 18px rgba(145, 70, 100, 0.28);
 }
 .story-box {
+  position: relative;
+  z-index: 5;
+  margin-top: -12px;
   background: rgba(255, 252, 253, 0.96);
   border: 2.5px solid #f49bb4;
   border-radius: 18px;
