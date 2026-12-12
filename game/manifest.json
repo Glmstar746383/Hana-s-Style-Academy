@@ -1,0 +1,17 @@
+{
+  "name": "Hana's Style Academy",
+  "short_name": "Hana Style",
+  "description": "Game thời trang & học tập lớp 2 dành riêng cho Hana",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#ff8dad",
+  "background_color": "#fdeaf1",
+  "icons": [
+    {
+      "src": "assets/ui/avatar_1.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,1317 @@
+(function () {
+  "use strict";
+
+  var STORAGE_KEY = "dautruong_thoitrang_v2";
+  var MUTE_KEY = "dautruong_thoitrang_mute_v1";
+  var DEFAULT_DAILY_HEARTS = 15;
+  var MAX_STAMINA = 25;
+  var MAX_QUIZ_REFILLS_PER_DAY = 10;
+
+  var SoundManager = {
+    muted: false,
+    unlocked: false,
+    currentBgm: null,
+    bgmAudio: null,
+    sfxCache: {},
+    init: function () {
+      try {
+        this.muted = localStorage.getItem(MUTE_KEY) === "1";
+      } catch (e) {}
+      this.updateBtn();
+      var self = this;
+      document.addEventListener("pointerdown", function () {
+        if (!self.unlocked) {
+          self.unlocked = true;
+          if (!self.muted && self.currentBgm) {
+            self.playBgm(self.currentBgm);
+          }
+        }
+      }, { passive: true });
+      document.addEventListener("click", function (ev) {
+        var t = ev.target;
+        if (t && t.closest && t.closest("button") && !t.closest("#btn-audio-toggle")) {
+          self.playSfx("btn_normal");
+        }
+      });
+    },
+    updateBtn: function () {
+      var img = document.getElementById("audio-icon-img");
+      if (img) img.src = this.muted ? "assets/ui/icon_sound_disable.png" : "assets/ui/icon_sound.png";
+    },
+    toggleMute: function () {
+      this.muted = !this.muted;
+      try {
+        localStorage.setItem(MUTE_KEY, this.muted ? "1" : "0");
+      } catch (e) {}
+      this.updateBtn();
+      if (this.bgmAudio) {
+        if (this.muted) {
+          this.bgmAudio.pause();
+        } else if (this.currentBgm) {
+          this.bgmAudio.play().catch(function () {});
+        }
+      }
+    },
+    playBgm: function (track) {
+      var src = "assets/sound/" + track + ".mp3";
+      if (this.currentBgm === track && this.bgmAudio && !this.bgmAudio.paused) return;
+      this.currentBgm = track;
+      if (this.bgmAudio) {
+        try { this.bgmAudio.pause(); } catch (e) {}
+      }
+      var audio = new Audio(src);
+      audio.loop = true;
+      audio.volume = 0.35;
+      this.bgmAudio = audio;
+      if (!this.muted && this.unlocked) {
+        audio.play().catch(function () {});
+      }
+    },
+    playSfx: function (name) {
+      if (this.muted) return;
+      var src = "assets/sound/" + name + ".mp3";
+      try {
+        var sfx = this.sfxCache[name] || new Audio(src);
+        this.sfxCache[name] = sfx;
+        sfx.currentTime = 0;
+        sfx.volume = 0.65;
+        sfx.play().catch(function () {});
+      } catch (e) {}
+    }
+  };
+  var STYLE_LABELS = {
+    thanh_lich: "Thanh lịch",
+    nang_dong: "Năng động",
+    nhe_nhang: "Nhẹ nhàng",
+    noi_loan: "Nổi loạn",
+    long_lay: "Lộng lẫy",
+    gian_di: "Giản dị",
+    de_thuong: "Dễ thương",
+    truong_thanh: "Trưởng thành",
+    am_ap: "Ấm áp",
+    mat_me: "Mát mẻ",
+    co_dien: "Cổ điển",
+    hien_dai: "Hiện đại"
+  };
+
+  function renderStatChips(stylesObj, showNumbers, maxChips) {
+    if (!stylesObj) return "";
+    var keys = Object.keys(stylesObj).filter(function (k) {
+      return (stylesObj[k] || 0) > 0;
+    }).sort(function (a, b) {
+      return (stylesObj[b] || 0) - (stylesObj[a] || 0);
+    });
+    if (maxChips && keys.length > maxChips) keys = keys.slice(0, maxChips);
+    var html = "";
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var lbl = STYLE_LABELS[k] || k;
+      var num = showNumbers ? (" " + stylesObj[k]) : "";
+      html += '<span class="style-tag-chip tag-' + k + '">' + lbl + num + "</span>";
+    }
+    return html;
+  }
+
+  function renderLevelStyleChips(lv) {
+    if (!lv) return "";
+    var keys = [lv.primaryStyle, lv.secondaryStyle, lv.extraStyle];
+    var html = "";
+    var seen = {};
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (!k || seen[k]) continue;
+      seen[k] = true;
+      html += '<span class="style-tag-chip tag-' + k + '">' + (STYLE_LABELS[k] || k) + "</span>";
+    }
+    return html;
+  }
+
+  var state = {
+    catalog: null,
+    chapters: [],
+    levels: [],
+    levelsById: {},
+    itemsById: {},
+    itemsByCat: {},
+    save: {
+      coins: 300,
+      gems: 30,
+      stamina: DEFAULT_DAILY_HEARTS,
+      staminaDate: "",
+      unlockedLevel: 1,
+      starsByLevel: {},
+      ownedItems: {},
+      homeOutfit: {}
+    },
+    currentScreen: "screen-home",
+    mapChapter: 1,
+    previewLevel: null,
+    currentLevel: null,
+    studioMode: "battle", // "battle" | "wardrobe"
+    currentCategory: "hair",
+    shopCategory: "dress",
+    shopOnlyUnowned: false,
+    playerOutfit: {},
+    homeActor: null,
+    studioActor: null,
+    battlePlayerActor: null,
+    battleOppActor: null
+  };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function getLocalDateStr() {
+    var d = new Date();
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1);
+    if (m.length < 2) m = "0" + m;
+    var day = String(d.getDate());
+    if (day.length < 2) day = "0" + day;
+    return y + "-" + m + "-" + day;
+  }
+
+  function getResetCountdownStr() {
+    var now = new Date();
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+    var diff = Math.max(0, Math.floor((tomorrow.getTime() - now.getTime()) / 1000));
+    var hh = String(Math.floor(diff / 3600));
+    var mm = String(Math.floor((diff % 3600) / 60));
+    var ss = String(diff % 60);
+    if (hh.length < 2) hh = "0" + hh;
+    if (mm.length < 2) mm = "0" + mm;
+    if (ss.length < 2) ss = "0" + ss;
+    return hh + ":" + mm + ":" + ss;
+  }
+
+  function loadJson(url) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url, true);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) {
+          if (xhr.status === 200 || xhr.status === 0) {
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch (e) {
+              reject(e);
+            }
+          } else {
+            reject(new Error("HTTP " + xhr.status + " loading " + url));
+          }
+        }
+      };
+      xhr.send();
+    });
+  }
+
+  function refreshDailyStamina() {
+    var today = getLocalDateStr();
+    if (state.save.staminaDate !== today) {
+      // New day: strictly reset to 15 (no carry-over above 15) and reset daily study refills
+      state.save.stamina = DEFAULT_DAILY_HEARTS;
+      state.save.staminaDate = today;
+      state.save.dailyQuizRefills = 0;
+      persistSave();
+    }
+    if (typeof state.save.dailyQuizRefills !== "number") state.save.dailyQuizRefills = 0;
+    if (typeof state.save.stamina !== "number") state.save.stamina = DEFAULT_DAILY_HEARTS;
+    if (state.save.stamina > MAX_STAMINA) state.save.stamina = MAX_STAMINA;
+  }
+
+  function loadSave() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.coins === "number") {
+          state.save = parsed;
+        }
+      }
+    } catch (e) {}
+
+    if (typeof state.save.gems !== "number") state.save.gems = 30;
+    if (state.save.energySchema !== 3) {
+      state.save.stamina = DEFAULT_DAILY_HEARTS;
+      state.save.staminaDate = getLocalDateStr();
+      state.save.dailyQuizRefills = 0;
+      state.save.energySchema = 3;
+    }
+    if (typeof state.save.stamina !== "number") state.save.stamina = DEFAULT_DAILY_HEARTS;
+    if (!state.save.unlockedLevel) state.save.unlockedLevel = 1;
+    if (!state.save.ownedItems) state.save.ownedItems = {};
+    if (!state.save.starsByLevel) state.save.starsByLevel = {};
+    if (!state.save.homeOutfit) state.save.homeOutfit = {};
+
+    var items = state.catalog.items;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].price === 0) {
+        state.save.ownedItems[items[i].id] = true;
+      }
+    }
+    if (Object.keys(state.save.homeOutfit).length === 0 || !state.save.homeOutfit.eyes) {
+      state.save.homeOutfit = buildDefaultOutfit();
+    }
+    refreshDailyStamina();
+    persistSave();
+  }
+
+  function persistSave() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.save));
+    } catch (e) {}
+  }
+
+  function buildDefaultOutfit() {
+    if (state.catalog && state.catalog.starterOutfit) {
+      return cloneOutfit(state.catalog.starterOutfit);
+    }
+    var out = {};
+    var defaults = ["zhuangrong", "faxing", "shangzhuang", "xiazhuang", "xiezi", "toushi", "erhuan", "xianglian"];
+    for (var i = 0; i < defaults.length; i++) {
+      var cat = defaults[i];
+      var arr = state.itemsByCat[cat] || [];
+      for (var j = 0; j < arr.length; j++) {
+        if (state.save.ownedItems[arr[j].id]) {
+          out[cat] = arr[j].id;
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  function buildBestOwnedOutfit() {
+    var out = {};
+    var cats = state.catalog.categories;
+    for (var i = 0; i < cats.length; i++) {
+      var cat = cats[i].id;
+      var arr = state.itemsByCat[cat] || [];
+      var best = null;
+      for (var j = 0; j < arr.length; j++) {
+        if (state.save.ownedItems[arr[j].id]) {
+          if (!best || arr[j].quality > best.quality) best = arr[j];
+        }
+      }
+      if (best) out[cat] = best.id;
+    }
+    return out;
+  }
+
+  function cloneOutfit(obj) {
+    var copy = {};
+    var keys = Object.keys(obj || {});
+    for (var i = 0; i < keys.length; i++) {
+      copy[keys[i]] = obj[keys[i]];
+    }
+    return copy;
+  }
+
+  function getTotalStars() {
+    var total = 0;
+    var keys = Object.keys(state.save.starsByLevel);
+    for (var i = 0; i < keys.length; i++) {
+      total += state.save.starsByLevel[keys[i]] || 0;
+    }
+    return total;
+  }
+
+  function updateHud() {
+    refreshDailyStamina();
+    $("stamina-count").textContent = state.save.stamina + "/" + DEFAULT_DAILY_HEARTS;
+    $("coin-count").textContent = state.save.coins;
+    if ($("gem-count")) $("gem-count").textContent = state.save.gems;
+    $("home-unlocked-lv").textContent = state.save.unlockedLevel;
+    $("home-total-stars").textContent = getTotalStars();
+    if ($("home-stamina-text")) {
+      $("home-stamina-text").textContent = state.save.stamina + "/" + DEFAULT_DAILY_HEARTS;
+    }
+    if ($("home-refill-count")) {
+      $("home-refill-count").textContent = (state.save.dailyQuizRefills || 0) + "/" + MAX_QUIZ_REFILLS_PER_DAY;
+    }
+  }
+
+  function detachAllActors() {
+    if (state.homeActor) state.homeActor.detach();
+    if (state.studioActor) state.studioActor.detach();
+    if (state.battlePlayerActor) state.battlePlayerActor.detach();
+    if (state.battleOppActor) state.battleOppActor.detach();
+  }
+
+  function setScreen(screenId) {
+    state.currentScreen = screenId;
+    var screens = document.querySelectorAll(".screen");
+    for (var i = 0; i < screens.length; i++) {
+      screens[i].classList.remove("active");
+    }
+    $(screenId).classList.add("active");
+
+    var backBtn = $("btn-back");
+    if (screenId === "screen-home") {
+      backBtn.classList.add("hidden");
+      $("header-title").textContent = "Hana";
+    } else {
+      backBtn.classList.remove("hidden");
+      if (screenId === "screen-map") $("header-title").textContent = "Bản Đồ 200 Ải";
+      else if (screenId === "screen-shop") $("header-title").textContent = "Cửa Hàng Thời Trang";
+      else if (screenId === "screen-studio") {
+        $("header-title").textContent = state.studioMode === "wardrobe"
+          ? "Tủ Đồ Cá Nhân"
+          : ("Ải " + state.currentLevel.id + ": " + state.currentLevel.title);
+      } else if (screenId === "screen-battle") {
+        $("header-title").textContent = "Sàn Đấu Ải " + state.currentLevel.id;
+      }
+    }
+    if (screenId === "screen-battle") {
+      SoundManager.playBgm("bgm03");
+    } else {
+      SoundManager.playBgm("bgm01");
+    }
+  }
+
+  /* ---------------- HOME ---------------- */
+  function openHome() {
+    detachAllActors();
+    setScreen("screen-home");
+    updateHud();
+    $("home-stage-wrap").style.backgroundImage = "url('assets/bg_custom/menu_chinh.jpg')";
+    var host = $("home-laya-host");
+    state.homeActor.attach(host);
+    state.homeActor.render(state.catalog, state.save.homeOutfit, 0.5);
+  }
+
+  /* ---------------- SAGA MAP (200 LEVELS CONTINUOUS SCROLL) ---------------- */
+  function updateChapterHeader(chIdx) {
+    var ch = state.chapters[chIdx];
+    if (!ch) return;
+    state.mapChapter = ch.id;
+    $("map-chapter-name").textContent = "Chương " + ch.id + "/" + state.chapters.length + ": " + ch.name;
+    $("map-chapter-range").textContent = "Ải " + ch.startLevel + " - " + ch.endLevel;
+  }
+
+  function bindMapScrollListener() {
+    var scrollEl = $("map-scroll");
+    if (!scrollEl || scrollEl._scrollBound) return;
+    scrollEl._scrollBound = true;
+    scrollEl.addEventListener("scroll", function () {
+      var ranges = state.mapChapterRanges;
+      if (!ranges || !ranges.length) return;
+      var midY = scrollEl.scrollTop + scrollEl.clientHeight * 0.5;
+      var bestIdx = 0;
+      var bestDist = Infinity;
+      for (var i = 0; i < ranges.length; i++) {
+        var r = ranges[i];
+        if (midY >= r.topY && midY <= r.bottomY) {
+          bestIdx = i;
+          break;
+        }
+        var dist = Math.min(Math.abs(midY - r.topY), Math.abs(midY - r.bottomY));
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      }
+      if (state.mapChapter !== bestIdx + 1) {
+        updateChapterHeader(bestIdx);
+      }
+    }, { passive: true });
+  }
+
+  function scrollToLevelNode(lvId, instant) {
+    var scrollEl = $("map-scroll");
+    var y = state.mapNodeY && state.mapNodeY[lvId];
+    if (!scrollEl || typeof y !== "number") return;
+    var targetTop = Math.max(0, y - scrollEl.clientHeight * 0.55);
+    if (instant) {
+      var prev = scrollEl.style.scrollBehavior;
+      scrollEl.style.scrollBehavior = "auto";
+      scrollEl.scrollTop = targetTop;
+      scrollEl.style.scrollBehavior = prev || "";
+    } else {
+      scrollEl.scrollTop = targetTop;
+    }
+    var chIdx = Math.min(state.chapters.length - 1, Math.floor((lvId - 1) / 20));
+    updateChapterHeader(chIdx);
+  }
+
+  function openMap(targetLevel) {
+    detachAllActors();
+    var focusLv = targetLevel || state.save.unlockedLevel || 1;
+    state.mapChapter = Math.floor((focusLv - 1) / 20) + 1;
+    setScreen("screen-map");
+    renderMapChapter(focusLv);
+  }
+
+  function renderMapChapter(focusLv) {
+    var totalLevels = state.levels.length;
+    var numChapters = state.chapters.length;
+    var stepY = 64;
+    var chapterGap = 48;
+    var totalH = 120 + (totalLevels - 1) * stepY + (numChapters - 1) * chapterGap + 90;
+
+    var scrollEl = $("map-scroll");
+    var canvasEl = $("map-canvas");
+    var svg = $("map-svg");
+    var nodesEl = $("map-nodes");
+
+    canvasEl.style.height = totalH + "px";
+    svg.setAttribute("viewBox", "0 0 340 " + totalH);
+    svg.innerHTML = "";
+    nodesEl.innerHTML = "";
+
+    state.mapNodeY = {};
+    state.mapChapterRanges = [];
+
+    // Continuous bottom-to-top S-curve across all 200 levels
+    var coords = [];
+    for (var i = 0; i < totalLevels; i++) {
+      var chIdx = Math.floor(i / 20);
+      var y = totalH - 80 - i * stepY - chIdx * chapterGap;
+      var wave = Math.sin((i / 2.2) * Math.PI * 0.65);
+      var x = 170 + Math.round(wave * 105);
+      coords.push({ x: x, y: y });
+    }
+
+    // Build single smooth SVG path
+    var d = "M " + coords[0].x + " " + coords[0].y;
+    for (var j = 1; j < coords.length; j++) {
+      var p0 = coords[j - 1];
+      var p1 = coords[j];
+      var midY = (p0.y + p1.y) / 2;
+      d += " C " + p0.x + " " + midY + ", " + p1.x + " " + midY + ", " + p1.x + " " + p1.y;
+    }
+
+    var roadBorder = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    roadBorder.setAttribute("d", d);
+    roadBorder.setAttribute("fill", "none");
+    roadBorder.setAttribute("stroke", "#ffffff");
+    roadBorder.setAttribute("stroke-width", "20");
+    roadBorder.setAttribute("stroke-linecap", "round");
+    svg.appendChild(roadBorder);
+
+    var roadInner = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    roadInner.setAttribute("d", d);
+    roadInner.setAttribute("fill", "none");
+    roadInner.setAttribute("stroke", "#ff7eb3");
+    roadInner.setAttribute("stroke-width", "12");
+    roadInner.setAttribute("stroke-dasharray", "14 10");
+    roadInner.setAttribute("stroke-linecap", "round");
+    svg.appendChild(roadInner);
+
+    // Chapter banners
+    for (var c = 0; c < numChapters; c++) {
+      var ch = state.chapters[c];
+      var firstIdx = c * 20;
+      var lastIdx = Math.min(totalLevels - 1, firstIdx + 19);
+      var firstPos = coords[firstIdx];
+      var lastPos = coords[lastIdx];
+      state.mapChapterRanges.push({ topY: lastPos.y - 40, bottomY: firstPos.y + 40 });
+
+      var banner = document.createElement("div");
+      banner.className = "map-chapter-banner";
+      banner.style.top = (firstPos.y + 38) + "px";
+      banner.textContent = "Chương " + ch.id + ": " + ch.name + " (Ải " + ch.startLevel + "–" + ch.endLevel + ")";
+      nodesEl.appendChild(banner);
+    }
+
+    // Place all 200 level nodes
+    for (var k = 0; k < totalLevels; k++) {
+      (function (idx) {
+        var lvId = idx + 1;
+        var lv = state.levelsById[lvId];
+        var pos = coords[idx];
+        var isUnlocked = lvId <= state.save.unlockedLevel;
+        var isCurrent = lvId === state.save.unlockedLevel;
+        var stars = state.save.starsByLevel[lvId] || 0;
+
+        state.mapNodeY[lvId] = pos.y;
+
+        var btn = document.createElement("button");
+        btn.className = "map-node";
+        if (isCurrent) btn.className += " current";
+        else if (isUnlocked) btn.className += " cleared";
+        else btn.className += " locked";
+        if (lv.isBoss) btn.className += " boss";
+
+        btn.style.left = pos.x + "px";
+        btn.style.top = pos.y + "px";
+        btn.setAttribute("data-level", String(lvId));
+
+        var crownHtml = lv.isBoss ? '<span class="node-crown">👑</span>' : "";
+        var starsHtml = "";
+        if (isUnlocked && stars > 0) {
+          var sStr = "";
+          for (var s = 0; s < 3; s++) sStr += s < stars ? "⭐" : "☆";
+          starsHtml = '<span class="node-stars">' + sStr + "</span>";
+        } else if (!isUnlocked) {
+          starsHtml = '<span class="node-stars">🔒</span>';
+        }
+
+        btn.innerHTML = crownHtml + "<span>" + lvId + "</span>" + starsHtml;
+        btn.onclick = function () {
+          if (!isUnlocked) {
+            alert("Hãy vượt qua ải " + (lvId - 1) + " để mở khóa ải " + lvId + "!");
+            return;
+          }
+          openLevelModal(lv);
+        };
+        nodesEl.appendChild(btn);
+      })(k);
+    }
+
+    bindMapScrollListener();
+    setTimeout(function () {
+      scrollToLevelNode(focusLv || state.save.unlockedLevel || 1, true);
+    }, 20);
+  }
+
+  function getItemCoinPrice(item) {
+    if (!item) return 0;
+    return item.currency === "gems" ? item.price * 15 : item.price;
+  }
+
+  function getLevelCoinReward(lv) {
+    if (!lv) return 0;
+    return (lv.rewardCoins || 0) + (lv.rewardGems || 0) * 15;
+  }
+
+  function openLevelModal(lv) {
+    state.previewLevel = lv;
+    $("lv-modal-title").textContent = "Ải " + lv.id + ": " + lv.title;
+    $("lv-modal-desc").textContent = lv.description;
+    $("lv-modal-styles").innerHTML =
+      '<div>🎯 Nên phối theo chỉ số:</div><div class="theme-stat-chips">' + renderLevelStyleChips(lv) + "</div>";
+    $("lv-modal-opp").textContent =
+      "Đối thủ: " + lv.opponent.name + " (Mục tiêu ~" + getOpponentFinalScore(lv) + " điểm)";
+    $("lv-modal-reward").textContent =
+      "Thưởng: +" + getLevelCoinReward(lv) + " 🪙";
+    $("level-modal").classList.remove("hidden");
+  }
+
+  function grantQuizReward(hearts, perfect) {
+    refreshDailyStamina();
+    var prev = state.save.stamina || 0;
+    state.save.stamina = Math.min(MAX_STAMINA, prev + hearts);
+    state.save.dailyQuizRefills = Math.min(MAX_QUIZ_REFILLS_PER_DAY, (state.save.dailyQuizRefills || 0) + 1);
+    var gained = state.save.stamina - prev;
+
+    var bonusName = null;
+    if (perfect && state.catalog && state.catalog.items) {
+      var accCats = ["headwear", "earrings", "necklace", "glasses", "bag", "wings", "socks"];
+      var unowned = [];
+      for (var i = 0; i < state.catalog.items.length; i++) {
+        var it = state.catalog.items[i];
+        if (!state.save.ownedItems[it.id] && accCats.indexOf(it.category) !== -1) {
+          unowned.push(it);
+        }
+      }
+      if (unowned.length > 0) {
+        var gift = unowned[Math.floor(Math.random() * unowned.length)];
+        state.save.ownedItems[gift.id] = true;
+        bonusName = gift.name;
+      }
+    }
+    persistSave();
+    updateHud();
+    return {
+      gained: gained,
+      bonusName: bonusName,
+      refillsLeft: Math.max(0, MAX_QUIZ_REFILLS_PER_DAY - state.save.dailyQuizRefills)
+    };
+  }
+
+  function openEnglishQuizForHearts() {
+    refreshDailyStamina();
+    if ((state.save.dailyQuizRefills || 0) >= MAX_QUIZ_REFILLS_PER_DAY) {
+      alert("Hôm nay Hana đã hoàn thành đủ 10/10 lượt học hồi Tim rồi! Ngày mai năng lượng sẽ tự động hồi lại 15 Tim nhé.");
+      return;
+    }
+    if (window.StudyQuiz) {
+      window.StudyQuiz.open(grantQuizReward);
+    }
+  }
+
+  function trySpendStaminaAndEnterLevel(lv) {
+    refreshDailyStamina();
+    if (state.save.stamina <= 0) {
+      openEnglishQuizForHearts();
+      return false;
+    }
+    state.save.stamina -= 1;
+    persistSave();
+    updateHud();
+    if (window.StoryEngine) {
+      window.StoryEngine.playLevelIntro(lv, function () {
+        openStudioForBattle(lv);
+      });
+    } else {
+      openStudioForBattle(lv);
+    }
+    return true;
+  }
+
+  /* ---------------- SHOP ---------------- */
+  function openShop() {
+    detachAllActors();
+    setScreen("screen-shop");
+    renderShopTabs();
+    renderShopGrid();
+  }
+
+  var CAT_ICONS = {
+    hair: "💇‍♀️",
+    dress: "👗",
+    top: "👚",
+    bottom: "👖",
+    socks: "🧦",
+    shoes: "👠",
+    eyes: "👁️",
+    lips: "💄",
+    blush: "🌸",
+    brows: "✨",
+    wings: "🦋",
+    headwear: "👑",
+    earrings: "💎",
+    necklace: "📿",
+    glasses: "🕶️",
+    bag: "👜"
+  };
+
+  function renderShopTabs() {
+    var tabsEl = $("shop-category-tabs");
+    tabsEl.innerHTML = "";
+    var cats = state.catalog.categories;
+    for (var i = 0; i < cats.length; i++) {
+      (function (cat) {
+        var btn = document.createElement("button");
+        btn.className = "archive-tab" + (cat.id === state.shopCategory ? " active" : "");
+        btn.innerHTML =
+          '<img class="archive-tab-icon" src="assets/ui/cat_' + cat.id + '.png" alt="" />' +
+          '<span class="archive-tab-label">' + cat.label + "</span>";
+        btn.onclick = function () {
+          state.shopCategory = cat.id;
+          renderShopTabs();
+          renderShopGrid();
+        };
+        tabsEl.appendChild(btn);
+      })(cats[i]);
+    }
+  }
+
+  function renderShopGrid() {
+    var grid = $("shop-grid");
+    grid.innerHTML = "";
+    var items = state.itemsByCat[state.shopCategory] || [];
+    var catOwned = 0;
+    for (var c = 0; c < items.length; c++) {
+      if (state.save.ownedItems[items[c].id]) catOwned++;
+    }
+    var totalOwned = 0;
+    var allItems = state.catalog.items;
+    for (var t = 0; t < allItems.length; t++) {
+      if (state.save.ownedItems[allItems[t].id]) totalOwned++;
+    }
+
+    var catLabel = state.shopCategory;
+    for (var k = 0; k < state.catalog.categories.length; k++) {
+      if (state.catalog.categories[k].id === state.shopCategory) {
+        catLabel = state.catalog.categories[k].label;
+        break;
+      }
+    }
+    $("shop-cat-progress").textContent = catLabel + ": " + catOwned + "/" + items.length;
+    $("shop-count-label").textContent = "Tổng: " + totalOwned + "/" + allItems.length;
+    var pct = allItems.length ? Math.round((totalOwned * 100) / allItems.length) : 0;
+    $("shop-progress-fill").style.width = pct + "%";
+    $("btn-shop-filter").textContent = state.shopOnlyUnowned ? "Tất cả" : "Chưa mua";
+
+    for (var i = 0; i < items.length; i++) {
+      (function (item, idx) {
+        var owned = !!state.save.ownedItems[item.id];
+        if (state.shopOnlyUnowned && owned) return;
+
+        var card = document.createElement("div");
+        card.className = "archive-card" + (owned ? " owned" : "");
+
+        var qStars = "";
+        for (var q = 0; q < item.quality; q++) qStars += "♥";
+
+        var tagsHtml = '<div class="archive-tags-row">' + renderStatChips(item.styles, true, 3) + "</div>";
+
+        var numStr = String(idx + 1);
+        while (numStr.length < 3) numStr = "0" + numStr;
+
+        var coinPrice = getItemCoinPrice(item);
+        var btnClass = "archive-buy-btn";
+        var btnText = "";
+        if (owned) {
+          btnClass += " owned";
+          btnText = "Đã có ✓";
+        } else {
+          btnText = coinPrice + " 🪙";
+        }
+
+        card.innerHTML =
+          '<div class="archive-card-left">' +
+            '<img src="' + item.icon + '" alt="" loading="lazy" />' +
+            '<div class="archive-hearts">' + qStars + "</div>" +
+          "</div>" +
+          '<div class="archive-card-right">' +
+            '<div class="archive-name-pill">' + numStr + " " + item.name + "</div>" +
+            tagsHtml +
+            '<div class="archive-card-bottom">' +
+              '<button class="' + btnClass + '">' + btnText + "</button>" +
+            "</div>" +
+          "</div>";
+
+        var buyBtn = card.querySelector(".archive-buy-btn");
+        if (!owned) {
+          buyBtn.onclick = function () {
+            var price = getItemCoinPrice(item);
+            if (state.save.coins < price) {
+              alert("Bạn cần " + price + " 🪙 để mua món này!");
+              return;
+            }
+            state.save.coins -= price;
+            state.save.ownedItems[item.id] = true;
+            SoundManager.playSfx("btn_buy");
+            persistSave();
+            updateHud();
+            renderShopGrid();
+          };
+        }
+        grid.appendChild(card);
+      })(items[i], i);
+    }
+  }
+
+  /* ---------------- STUDIO / WARDROBE ---------------- */
+  function openStudioForBattle(lv) {
+    state.studioMode = "battle";
+    state.currentLevel = lv;
+    state.playerOutfit = cloneOutfit(state.save.homeOutfit);
+    setScreen("screen-studio");
+
+    $("btn-battle").classList.remove("hidden");
+    $("btn-save-wardrobe").classList.add("hidden");
+    $("btn-hint").classList.remove("hidden");
+
+    $("studio-theme-name").textContent = "Ải " + lv.id + ": " + lv.title;
+    $("studio-theme-styles").innerHTML =
+      '<div class="theme-stat-chips">' + renderLevelStyleChips(lv) + "</div>";
+    $("studio-stage-wrap").style.backgroundImage = "url('" + lv.bg + "')";
+
+    renderCategoryTabs();
+    renderItemGrid();
+    setTimeout(mountStudioCharacter, 30);
+  }
+
+  function openWardrobe() {
+    state.studioMode = "wardrobe";
+    state.currentLevel = null;
+    state.playerOutfit = cloneOutfit(state.save.homeOutfit);
+    setScreen("screen-studio");
+
+    $("btn-battle").classList.add("hidden");
+    $("btn-save-wardrobe").classList.remove("hidden");
+    $("btn-hint").classList.add("hidden");
+
+    $("studio-theme-name").textContent = "Tủ Đồ Cá Nhân";
+    $("studio-theme-styles").textContent = "Phối đồ cho nhân vật ở màn hình chính";
+    $("studio-stage-wrap").style.backgroundImage = "url('assets/bg_custom/dressing_room.jpg')";
+
+    renderCategoryTabs();
+    renderItemGrid();
+    setTimeout(mountStudioCharacter, 30);
+  }
+
+  function mountStudioCharacter() {
+    detachAllActors();
+    var host = $("laya-stage-host");
+    state.studioActor.attach(host);
+    return state.studioActor.render(state.catalog, state.playerOutfit, 0.34);
+  }
+
+  function renderCategoryTabs() {
+    var tabsEl = $("category-tabs");
+    tabsEl.innerHTML = "";
+    var cats = state.catalog.categories;
+    for (var i = 0; i < cats.length; i++) {
+      (function (cat) {
+        var btn = document.createElement("button");
+        btn.className = "archive-tab" + (cat.id === state.currentCategory ? " active" : "");
+        btn.innerHTML =
+          '<img class="archive-tab-icon" src="assets/ui/cat_' + cat.id + '.png" alt="" />' +
+          '<span class="archive-tab-label">' + cat.label + "</span>";
+        btn.onclick = function () {
+          state.currentCategory = cat.id;
+          renderCategoryTabs();
+          renderItemGrid();
+        };
+        tabsEl.appendChild(btn);
+      })(cats[i]);
+    }
+  }
+
+  function renderItemGrid() {
+    var grid = $("item-grid");
+    grid.innerHTML = "";
+    var items = state.itemsByCat[state.currentCategory] || [];
+    var equippedId = state.playerOutfit[state.currentCategory];
+
+    for (var i = 0; i < items.length; i++) {
+      (function (item) {
+        var owned = !!state.save.ownedItems[item.id];
+        var equipped = equippedId === item.id;
+        var card = document.createElement("div");
+        card.className = "nikki-item-card" + (equipped ? " equipped" : "") + (owned ? "" : " locked-item");
+
+        var hearts = "";
+        for (var q = 0; q < item.quality; q++) hearts += "♥";
+
+        var priceTag = owned
+          ? ""
+          : '<div class="nikki-item-price">🪙 ' + getItemCoinPrice(item) + "</div>";
+        var checkBadge = equipped ? '<span class="nikki-check-badge">✓</span>' : "";
+
+        var statChipsHtml = '<div class="nikki-stat-chips">' + renderStatChips(item.styles, true, 2) + "</div>";
+
+        card.innerHTML =
+          checkBadge +
+          '<img src="' + item.icon + '" alt="" loading="lazy" />' +
+          '<div class="nikki-item-name">' + item.name + "</div>" +
+          statChipsHtml +
+          priceTag;
+
+        card.onclick = function () {
+          onStudioItemClick(item);
+        };
+        grid.appendChild(card);
+      })(items[i]);
+    }
+  }
+
+  function onStudioItemClick(item) {
+    if (!state.save.ownedItems[item.id]) {
+      var price = getItemCoinPrice(item);
+      if (state.save.coins < price) {
+        alert("Bạn chưa sở hữu món này (cần " + price + " 🪙). Hãy vào Cửa Hàng hoặc đấu ải để kiếm thêm!");
+        return;
+      }
+      state.save.coins -= price;
+      state.save.ownedItems[item.id] = true;
+      persistSave();
+      updateHud();
+    }
+
+    if (state.playerOutfit[item.category] === item.id) {
+      if (["wings", "headwear", "earrings", "necklace", "glasses", "bag", "socks", "blush"].indexOf(item.category) !== -1) {
+        delete state.playerOutfit[item.category];
+      }
+    } else {
+      state.playerOutfit[item.category] = item.id;
+      if (item.category === "dress") {
+        delete state.playerOutfit.top;
+        delete state.playerOutfit.bottom;
+      } else if (item.category === "top" || item.category === "bottom") {
+        delete state.playerOutfit.dress;
+      }
+    }
+
+    renderItemGrid();
+    SoundManager.playSfx("camera");
+    if (window.StudyQuiz) window.StudyQuiz.speakWardrobeItem(item);
+    state.studioActor.render(state.catalog, state.playerOutfit, 0.34);
+  }
+
+  /* ---------------- SCORING & BATTLE ---------------- */
+  var CAT_SCORE_WEIGHT = {
+    dress: 1.6,
+    hair: 1.1,
+    top: 1.0,
+    bottom: 1.0,
+    shoes: 0.9,
+    wings: 0.7,
+    headwear: 0.65,
+    bag: 0.65,
+    necklace: 0.6,
+    earrings: 0.6,
+    glasses: 0.6,
+    socks: 0.6,
+    eyes: 0.25,
+    lips: 0.25,
+    blush: 0.2,
+    brows: 0.2
+  };
+
+  function scoreItemForLevel(item, lv) {
+    if (!item || !item.styles || !lv) return 0;
+    var p = item.styles[lv.primaryStyle] || 0;
+    var s = item.styles[lv.secondaryStyle] || 0;
+    var e = lv.extraStyle ? (item.styles[lv.extraStyle] || 0) : 0;
+    var raw = p * 40 + s * 25 + e * 18;
+    var w = CAT_SCORE_WEIGHT[item.category] || 0.6;
+    return Math.round(raw * w);
+  }
+
+  function getOpponentFinalScore(lv) {
+    var oppRes = computeOutfitScore(lv.opponent.outfit, lv);
+    // Gentle ramp for early levels (0.62 at Lv 1 -> 0.88 at Lv 19+) so starter wardrobes can win when styled properly
+    var earlyMult = Math.min(0.88, 0.62 + (lv.id - 1) * 0.015);
+    var oppBase = Math.round(oppRes.total * earlyMult + lv.id * 1.2 + (lv.isBoss ? 45 : 0));
+    return Math.max(4200, oppBase * 10);
+  }
+
+  function computeOutfitScore(outfit, lv) {
+    var breakdown = [];
+    var total = 0;
+    var cats = state.catalog.categories;
+    for (var i = 0; i < cats.length; i++) {
+      var cat = cats[i];
+      var itemId = outfit[cat.id];
+      var item = itemId ? state.itemsById[itemId] : null;
+      var pts = item ? scoreItemForLevel(item, lv) : 0;
+      total += pts;
+      breakdown.push({
+        category: cat.label,
+        itemName: item ? item.name : "Chưa chọn",
+        score: pts
+      });
+    }
+    return { total: total, breakdown: breakdown };
+  }
+
+  function startBattle() {
+    var lv = state.currentLevel;
+    if (!lv) return;
+    state.save.homeOutfit = cloneOutfit(state.playerOutfit);
+    persistSave();
+
+    detachAllActors();
+    setScreen("screen-battle");
+
+    $("battle-theme-title").textContent = "Ải " + lv.id + ": " + lv.title;
+    $("battle-status-text").textContent = "Đang chấm điểm phong cách...";
+    $("battle-opp-name").textContent = lv.opponent.name;
+    $("battle-arena").style.backgroundImage = "url('" + (lv.isBoss ? "assets/bg_custom/red_carpet.jpg" : "assets/bg_custom/runway.jpg") + "')";
+    $("battle-player-score").textContent = "0";
+    $("battle-opp-score").textContent = "0";
+    $("battle-player-top").textContent = "0";
+    $("battle-opp-top").textContent = "0";
+    $("battle-result-card").classList.add("hidden");
+
+    var styleIcons = {
+      thanh_lich: "👑", nang_dong: "⚡", nhe_nhang: "🌸", noi_loan: "🎸",
+      long_lay: "💎", gian_di: "🌿", de_thuong: "🎀", truong_thanh: "👠",
+      am_ap: "🧣", mat_me: "🌊", co_dien: "🏮", hien_dai: "✨"
+    };
+    var reqKeys = [lv.primaryStyle, lv.secondaryStyle, lv.extraStyle];
+    var styleOrder = [];
+    var seenOrb = {};
+    for (var r = 0; r < reqKeys.length; r++) {
+      var rk = reqKeys[r];
+      if (!rk || seenOrb[rk]) continue;
+      seenOrb[rk] = true;
+      styleOrder.push({ key: rk, label: STYLE_LABELS[rk] || rk, icon: styleIcons[rk] || "✨" });
+    }
+    var badgesEl = $("battle-style-badges");
+    badgesEl.innerHTML = "";
+    for (var i = 0; i < styleOrder.length; i++) {
+      var st = styleOrder[i];
+      var orb = document.createElement("div");
+      orb.className = "style-orb";
+      orb.id = "orb-" + st.key;
+      orb.innerHTML = '<div class="orb-circle">' + st.icon + '</div><div class="orb-label">' + st.label + "</div>";
+      badgesEl.appendChild(orb);
+    }
+
+    var pHost = $("battle-player-host");
+    var oHost = $("battle-opp-host");
+    state.battlePlayerActor.attach(pHost);
+    state.battleOppActor.attach(oHost);
+
+    Promise.all([
+      state.battlePlayerActor.render(state.catalog, state.playerOutfit, 0.5),
+      state.battleOppActor.render(state.catalog, lv.opponent.outfit, 0.5)
+    ]).then(function () {
+      if (state.currentScreen === "screen-battle") {
+        runJudging(lv, styleOrder);
+      }
+    });
+  }
+
+  function runJudging(lv, styleOrder) {
+    var playerRes = computeOutfitScore(state.playerOutfit, lv);
+    var playerFinal = playerRes.total * 10;
+    var oppFinal = getOpponentFinalScore(lv);
+
+    var idx = 0;
+    function step() {
+      if (state.currentScreen !== "screen-battle") return;
+      if (idx > 0) {
+        var prevOrb = $("orb-" + styleOrder[idx - 1].key);
+        if (prevOrb) {
+          prevOrb.classList.remove("active");
+          prevOrb.classList.add("done");
+        }
+      }
+      if (idx >= styleOrder.length) {
+        finishBattle(lv, playerFinal, oppFinal);
+        return;
+      }
+
+      var cur = styleOrder[idx];
+      var curOrb = $("orb-" + cur.key);
+      if (curOrb) curOrb.classList.add("active");
+      $("battle-status-text").textContent = "Đang chấm: " + cur.label + "...";
+
+      var curP = Math.round((playerFinal * (idx + 1)) / styleOrder.length);
+      var curO = Math.round((oppFinal * (idx + 1)) / styleOrder.length);
+      $("battle-player-score").textContent = curP;
+      $("battle-opp-score").textContent = curO;
+      $("battle-player-top").textContent = curP;
+      $("battle-opp-top").textContent = curO;
+
+      idx++;
+      setTimeout(step, 340);
+    }
+    setTimeout(step, 260);
+  }
+
+  function finishBattle(lv, playerScore, oppScore) {
+    $("battle-player-score").textContent = playerScore;
+    $("battle-opp-score").textContent = oppScore;
+    $("battle-player-top").textContent = playerScore;
+    $("battle-opp-top").textContent = oppScore;
+
+    var won = playerScore >= oppScore;
+    SoundManager.playSfx(won ? "rankget_abc" : "lose");
+    var stars = 0;
+    if (won) {
+      var ratio = playerScore / Math.max(1, oppScore);
+      stars = ratio >= 1.25 ? 3 : (ratio >= 1.1 ? 2 : 1);
+    }
+
+    var baseReward = getLevelCoinReward(lv);
+    var rewardCoins = won ? baseReward : Math.round(baseReward * 0.25);
+    state.save.coins += rewardCoins;
+
+    if (won) {
+      var prevStars = state.save.starsByLevel[lv.id] || 0;
+      if (stars > prevStars) state.save.starsByLevel[lv.id] = stars;
+      if (lv.id >= state.save.unlockedLevel && lv.id < state.levels.length) {
+        state.save.unlockedLevel = lv.id + 1;
+      }
+    }
+    persistSave();
+    updateHud();
+
+    $("battle-status-text").textContent = won
+      ? "Chúc mừng! Bạn đã vượt qua " + lv.opponent.name + "!"
+      : "Chưa đủ điểm! Hãy mua thêm đồ ở Shop hoặc phối đồ hợp chủ đề hơn.";
+
+    $("result-banner").innerHTML = '<img class="result-banner-img" src="assets/ui/' + (won ? "txt_win.png" : "txt_lost.png") + '" alt="' + (won ? "CHIẾN THẮNG" : "THUA CUỘC") + '" />';
+    var starHtml = "";
+    for (var i = 0; i < 3; i++) {
+      starHtml += '<img class="result-star-img' + (i < stars ? "" : " dim") + '" src="assets/ui/rate_star.png" alt="★" />';
+    }
+    $("result-stars").innerHTML = starHtml;
+    $("result-scores-summary").textContent = "Hana " + playerScore + "  vs  " + oppScore + " " + lv.opponent.name;
+    $("result-dialogue").textContent = window.StoryEngine ? window.StoryEngine.getPostBattleQuote(lv, won) : "";
+    $("result-reward").textContent = "+" + rewardCoins + " 🪙";
+
+    var nextBtn = $("btn-next-theme");
+    if (won && lv.id < state.levels.length) {
+      nextBtn.classList.remove("hidden");
+    } else {
+      nextBtn.classList.add("hidden");
+    }
+    $("battle-result-card").classList.remove("hidden");
+  }
+
+  /* ---------------- EVENTS ---------------- */
+  function bindEvents() {
+    $("btn-audio-toggle").onclick = function () {
+      SoundManager.toggleMute();
+    };
+    $("btn-back").onclick = function () {
+      if (state.currentScreen === "screen-studio" && state.studioMode === "battle") {
+        openMap(state.currentLevel ? state.currentLevel.chapter : undefined);
+      } else if (state.currentScreen === "screen-battle") {
+        openMap(state.currentLevel ? state.currentLevel.chapter : undefined);
+      } else {
+        openHome();
+      }
+    };
+
+    $("hud-avatar-wrap").onclick = function () {
+      var totalOwned = 0;
+      var allItems = state.catalog ? state.catalog.items : [];
+      for (var i = 0; i < allItems.length; i++) {
+        if (state.save.ownedItems[allItems[i].id]) totalOwned++;
+      }
+      var lv = state.save.unlockedLevel || 1;
+      var rank = lv >= 150 ? "Nữ Hoàng Thời Trang" : (lv >= 80 ? "Nhà Thiết Kế Danh Tiếng" : (lv >= 30 ? "Stylist Tài Năng" : "Thực Tập Sinh Thời Trang"));
+      $("profile-rank").textContent = rank;
+      $("profile-level").textContent = lv + "/200";
+      $("profile-stars").textContent = getTotalStars() + " ⭐";
+      if (window.StudyQuiz && $("profile-english")) {
+        var sp = window.StudyQuiz.getProgress();
+        var totStudy = sp.math.correct + sp.vietnamese.correct + sp.english.correct;
+        $("profile-english").textContent = totStudy + " câu";
+      }
+      $("profile-modal").classList.remove("hidden");
+    };
+    $("btn-close-profile").onclick = function () {
+      $("profile-modal").classList.add("hidden");
+    };
+    $("btn-parent-corner").onclick = function () {
+      refreshDailyStamina();
+      if (window.StudyQuiz) {
+        var sp = window.StudyQuiz.getProgress();
+        $("p-math-stat").textContent = sp.math.correct + " câu • Tier " + sp.math.tier;
+        $("p-vi-stat").textContent = sp.vietnamese.correct + " câu • Tier " + sp.vietnamese.tier;
+        $("p-en-stat").textContent = sp.english.correct + " câu • Tier " + sp.english.tier;
+      }
+      $("p-refill-stat").textContent =
+        "Lượt học hôm nay: " + (state.save.dailyQuizRefills || 0) + "/" + MAX_QUIZ_REFILLS_PER_DAY +
+        " • Năng lượng: " + state.save.stamina + "/" + DEFAULT_DAILY_HEARTS + " (tối đa " + MAX_STAMINA + ")";
+      $("parent-modal").classList.remove("hidden");
+    };
+    $("btn-close-parent").onclick = function () {
+      $("parent-modal").classList.add("hidden");
+    };
+    $("hud-stamina-btn").onclick = function () {
+      openEnglishQuizForHearts();
+    };
+
+    // Home buttons
+    $("btn-go-map").onclick = function () { openMap(); };
+    $("btn-go-shop").onclick = openShop;
+    $("btn-go-wardrobe").onclick = openWardrobe;
+
+    // Map buttons
+    if ($("btn-prev-chapter")) {
+      $("btn-prev-chapter").onclick = function () {
+        if (state.mapChapter > 1) {
+          state.mapChapter--;
+          scrollToLevelNode((state.mapChapter - 1) * 20 + 1, false);
+        }
+      };
+    }
+    if ($("btn-next-chapter")) {
+      $("btn-next-chapter").onclick = function () {
+        if (state.mapChapter < state.chapters.length) {
+          state.mapChapter++;
+          scrollToLevelNode((state.mapChapter - 1) * 20 + 1, false);
+        }
+      };
+    }
+    $("btn-jump-current").onclick = function () {
+      scrollToLevelNode(state.save.unlockedLevel || 1, false);
+    };
+    $("btn-chapter-story").onclick = function () {
+      var ch = state.chapters[state.mapChapter - 1];
+      if (ch && window.StoryEngine) {
+        window.StoryEngine.playChapterIntro(ch);
+      }
+    };
+
+    // Level modal
+    $("btn-close-lv-modal").onclick = function () {
+      $("level-modal").classList.add("hidden");
+    };
+    $("btn-enter-level").onclick = function () {
+      if (!state.previewLevel) return;
+      $("level-modal").classList.add("hidden");
+      trySpendStaminaAndEnterLevel(state.previewLevel);
+    };
+
+    // Shop filter
+    $("btn-shop-filter").onclick = function () {
+      state.shopOnlyUnowned = !state.shopOnlyUnowned;
+      renderShopGrid();
+    };
+
+    // Studio buttons
+    $("btn-reset-outfit").onclick = function () {
+      state.playerOutfit = buildDefaultOutfit();
+      renderItemGrid();
+      state.studioActor.render(state.catalog, state.playerOutfit, 0.34);
+    };
+    $("btn-studio-to-shop").onclick = openShop;
+    $("btn-save-wardrobe").onclick = function () {
+      state.save.homeOutfit = cloneOutfit(state.playerOutfit);
+      persistSave();
+      alert("Đã lưu trang phục cho nhân vật!");
+      openHome();
+    };
+    $("btn-hint").onclick = function () {
+      var lv = state.currentLevel;
+      if (!lv) return;
+      $("hint-title").textContent = "Ải " + lv.id + ": " + lv.title;
+      $("hint-desc").textContent =
+        lv.description + " Phong cách chính: " + STYLE_LABELS[lv.primaryStyle] + ", phụ: " + STYLE_LABELS[lv.secondaryStyle] + ".";
+      $("hint-opp-info").textContent = "Đối thủ: " + lv.opponent.name + " (Mục tiêu ~" + getOpponentFinalScore(lv) + " điểm)";
+      $("hint-modal").classList.remove("hidden");
+    };
+    $("btn-close-hint").onclick = function () {
+      $("hint-modal").classList.add("hidden");
+    };
+    $("btn-battle").onclick = function () {
+      SoundManager.playSfx("camera");
+      startBattle();
+    };
+
+    // Battle result buttons
+    $("btn-retry-dress").onclick = function () {
+      if (state.currentLevel) trySpendStaminaAndEnterLevel(state.currentLevel);
+    };
+    $("btn-battle-map").onclick = function () {
+      openMap(state.currentLevel ? state.currentLevel.chapter : undefined);
+    };
+    $("btn-next-theme").onclick = function () {
+      if (!state.currentLevel) return;
+      var nextLv = state.levelsById[state.currentLevel.id + 1];
+      if (nextLv) trySpendStaminaAndEnterLevel(nextLv);
+    };
+  }
+
+  function init() {
+    SoundManager.init();
+    state.homeActor = new AnimeCharacter.AnimeActor();
+    state.studioActor = new AnimeCharacter.AnimeActor();
+    state.battlePlayerActor = new AnimeCharacter.AnimeActor();
+    state.battleOppActor = new AnimeCharacter.AnimeActor();
+
+    Promise.all([
+      window.GAME_CATALOG ? Promise.resolve(window.GAME_CATALOG) : loadJson("data/catalog.json"),
+      window.GAME_LEVELS ? Promise.resolve(window.GAME_LEVELS) : loadJson("data/levels.json")
+    ]).then(function (results) {
+      state.catalog = results[0];
+      state.chapters = results[1].chapters || [];
+      state.levels = results[1].levels || [];
+
+      for (var i = 0; i < state.levels.length; i++) {
+        state.levelsById[state.levels[i].id] = state.levels[i];
+      }
+      for (var j = 0; j < state.catalog.items.length; j++) {
+        var it = state.catalog.items[j];
+        state.itemsById[it.id] = it;
+        if (!state.itemsByCat[it.category]) state.itemsByCat[it.category] = [];
+        state.itemsByCat[it.category].push(it);
+      }
+
+      loadSave();
+      bindEvents();
+      openHome();
+      setInterval(updateHud, 1000);
+    }).catch(function (err) {
+      console.error("Init error:", err);
+      alert("Lỗi khởi tạo dữ liệu game: " + err.message);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

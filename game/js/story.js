@@ -1,0 +1,171 @@
+/* Offline Visual-Novel Story & Character Dialogue Engine */
+(function (global) {
+  "use strict";
+
+  var STYLE_VI = {
+    thanh_lich: "Thanh lịch",
+    nang_dong: "Năng động",
+    nhe_nhang: "Nhẹ nhàng",
+    noi_loan: "Nổi loạn",
+    long_lay: "Lộng lẫy",
+    gian_di: "Giản dị",
+    de_thuong: "Dễ thương",
+    truong_thanh: "Trưởng thành",
+    am_ap: "Ấm áp",
+    mat_me: "Mát mẻ",
+    co_dien: "Cổ điển",
+    hien_dai: "Hiện đại"
+  };
+
+  var CHAPTER_STORIES = {
+    1: [
+      { speaker: "Momo", avatar: "🐱", text: "Chào mừng Hana đến với Phố Kẹo Ngọt! Hôm nay là ngày đầu tiên chúng ta bước vào Đấu Trường Thời Trang!" },
+      { speaker: "Hana", avatar: "👧", text: "Mình hơi hồi hộp, nhưng mình nhất định sẽ phối những bộ đồ thật lung linh để chinh phục mọi người!" },
+      { speaker: "Momo", avatar: "🐱", text: "Đừng quên xem kỹ chủ đề từng vòng nhé. Nào, lên sân khấu thôi!" }
+    ],
+    2: [
+      { speaker: "Momo", avatar: "🐱", text: "Chúng ta đã đặt chân tới Vườn Trà Hoàng Gia — nơi quy tụ các tiểu thư thanh lịch nhất!" },
+      { speaker: "Hana", avatar: "👧", text: "Không khí ở đây thật trang nhã. Mình cần chọn trang phục nhẹ nhàng, tinh tế mới hợp buổi tiệc trà." }
+    ],
+    3: [
+      { speaker: "Hana", avatar: "👧", text: "Oa! Đại Lộ Ánh Sao rực rỡ quá! Ánh đèn sân khấu ở đây làm mình choáng ngợp luôn." },
+      { speaker: "Momo", avatar: "🐱", text: "Ở đây mọi người chuộng phong cách Cá Tính và Sang Trọng. Hãy bứt phá giới hạn của cậu đi Hana!" }
+    ],
+    4: [
+      { speaker: "Hana", avatar: "👧", text: "Cung Điện Pha Lê... Nghe đồn chỉ những nhà tạo mẫu xuất sắc mới được mời tới đây." },
+      { speaker: "Momo", avatar: "🐱", text: "Đừng ngại! Tủ đồ và gu thẩm mỹ của Hana đã tiến bộ rất nhiều rồi." }
+    ],
+    5: [
+      { speaker: "Hana", avatar: "👧", text: "Khu Vườn Cổ Tích mang nét đẹp hoài cổ dịu dàng quá đi mất!" },
+      { speaker: "Momo", avatar: "🐱", text: "Chú ý những chi tiết Cổ Điển và Ngọt Ngào để ghi điểm tuyệt đối nhé!" }
+    ],
+    6: [
+      { speaker: "Hana", avatar: "👧", text: "Gió biển từ Bến Cảng Mùa Hè thổi mát rượi! Thật hợp cho những bộ cánh năng động." },
+      { speaker: "Momo", avatar: "🐱", text: "Các đối thủ ở bến cảng rất sành điệu, đừng chủ quan đấy!" }
+    ],
+    7: [
+      { speaker: "Hana", avatar: "👧", text: "Cuối cùng cũng tới Tuần Lễ Thời Trang! Máy ảnh và phóng viên ở khắp mọi nơi!" },
+      { speaker: "Momo", avatar: "🐱", text: "Tỏa sáng theo cách riêng của cậu nhé, Hana!" }
+    ],
+    8: [
+      { speaker: "Hana", avatar: "👧", text: "Lâu Đài Ánh Trăng huyền bí quá... Cảm giác như bước vào một buổi dạ tiệc hoàng gia." },
+      { speaker: "Momo", avatar: "🐱", text: "Hãy phối hợp trang sức, đầm dạ hội và trang điểm thật hài hòa!" }
+    ],
+    9: [
+      { speaker: "Hana", avatar: "👧", text: "Học Viện Danh Giá là chặng áp chót trước chung kết. Ai ở đây cũng là cao thủ!" },
+      { speaker: "Momo", avatar: "🐱", text: "Bình tĩnh đọc kỹ gợi ý phong cách, Hana chắc chắn làm được!" }
+    ],
+    10: [
+      { speaker: "Hana", avatar: "👧", text: "Đỉnh Cao Sàn Diễn! Vương miện Nữ Hoàng Thời Trang đang ở ngay trước mắt rồi!" },
+      { speaker: "Momo", avatar: "🐱", text: "Đây là chương cuối cùng (Ải 181 - 200). Hãy dốc toàn lực để trở thành huyền thoại!" }
+    ]
+  };
+
+  function getLevelLines(lv) {
+    var opp = lv.opponent.name;
+    var pStyle = STYLE_VI[lv.primaryStyle] || lv.primaryStyle;
+    var sStyle = STYLE_VI[lv.secondaryStyle] || lv.secondaryStyle;
+    var lines = [];
+
+    // Include chapter intro on first level of each chapter
+    if ((lv.id - 1) % 20 === 0 && CHAPTER_STORIES[lv.chapter]) {
+      lines = lines.concat(CHAPTER_STORIES[lv.chapter]);
+    }
+
+    if (lv.isBoss) {
+      lines.push({
+        speaker: opp,
+        avatar: "👑",
+        text: "Ta là " + opp + ", thủ lĩnh của chặng " + lv.id + "! Muốn đi tiếp, ngươi phải vượt qua chủ đề \"" + lv.title.replace("Boss: ", "") + "\" với phong cách " + pStyle + "!"
+      });
+      lines.push({
+        speaker: "Hana",
+        avatar: "👧",
+        text: "Mình đã chuẩn bị rất kỹ cho thử thách này. Hãy cùng so tài công bằng trên sàn diễn!"
+      });
+    } else {
+      lines.push({
+        speaker: opp,
+        avatar: "💃",
+        text: "Chào Hana! Chủ đề vòng " + lv.id + " là \"" + lv.title + "\". Mình tự tin phong cách " + pStyle + " & " + sStyle + " của mình sẽ thắng!"
+      });
+      lines.push({
+        speaker: "Momo",
+        avatar: "🐱",
+        text: "Hana nhớ chọn đồ hợp " + pStyle + " và " + sStyle + " rồi bấm Hoàn Thành để chấm điểm nhé!"
+      });
+    }
+    return lines;
+  }
+
+  function playDialogue(sceneTag, bgUrl, lines, onDone) {
+    var overlay = document.getElementById("story-overlay");
+    var tagEl = document.getElementById("story-scene-tag");
+    var avatarEl = document.getElementById("story-avatar");
+    var speakerEl = document.getElementById("story-speaker");
+    var textEl = document.getElementById("story-text");
+    var progEl = document.getElementById("story-progress");
+    var nextBtn = document.getElementById("btn-story-next");
+    var skipBtn = document.getElementById("btn-story-skip");
+
+    if (!overlay || !lines || lines.length === 0) {
+      if (onDone) onDone();
+      return;
+    }
+
+    if (bgUrl) {
+      overlay.style.backgroundImage = "url('" + bgUrl + "')";
+    }
+    tagEl.textContent = sceneTag;
+
+    var idx = 0;
+    function renderLine() {
+      var line = lines[idx];
+      avatarEl.textContent = line.avatar || "👧";
+      speakerEl.textContent = line.speaker || "Hana";
+      textEl.textContent = line.text || "";
+      progEl.textContent = (idx + 1) + " / " + lines.length;
+      nextBtn.textContent = (idx === lines.length - 1) ? "Bắt đầu ▶" : "Tiếp ▶";
+    }
+
+    function close() {
+      overlay.classList.add("hidden");
+      nextBtn.onclick = null;
+      skipBtn.onclick = null;
+      if (onDone) onDone();
+    }
+
+    nextBtn.onclick = function () {
+      idx++;
+      if (idx >= lines.length) {
+        close();
+      } else {
+        renderLine();
+      }
+    };
+    skipBtn.onclick = close;
+
+    renderLine();
+    overlay.classList.remove("hidden");
+  }
+
+  global.StoryEngine = {
+    playLevelIntro: function (lv, onDone) {
+      var tag = "Ải " + lv.id + " • " + (lv.isBoss ? "Đối Đầu Boss" : lv.title);
+      playDialogue(tag, lv.bg, getLevelLines(lv), onDone);
+    },
+    playChapterIntro: function (ch, onDone) {
+      var lines = CHAPTER_STORIES[ch.id] || [
+        { speaker: "Momo", avatar: "🐱", text: "Chào mừng đến với " + ch.name + "!" }
+      ];
+      playDialogue("Chương " + ch.id + " • " + ch.name, ch.bg, lines, onDone);
+    },
+    getPostBattleQuote: function (lv, won) {
+      var opp = lv.opponent.name;
+      if (won) {
+        return opp + ": \"Gu thẩm mỹ của bạn thật sự ấn tượng! Hẹn gặp lại ở những sàn diễn lớn hơn nhé!\"";
+      }
+      return "Momo: \"Đừng nản Hana ơi! Ghé Cửa Hàng sắm thêm đồ hợp phong cách " + (STYLE_VI[lv.primaryStyle] || "") + " rồi thử lại nhé!\"";
+    }
+  };
+})(window);

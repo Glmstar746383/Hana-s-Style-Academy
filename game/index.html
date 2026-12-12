@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#ff8dad" />
+  <title>Đấu Trường Thời Trang</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css?v=29" />
+</head>
+<body>
+  <div id="app">
+    <!-- Persistent Mobile Game Top HUD -->
+    <header class="top-bar">
+      <div class="brand">
+        <button id="btn-back" class="icon-btn hidden" title="Quay lại"></button>
+        <button id="hud-avatar-wrap" class="hud-avatar-wrap" title="Hồ sơ Hana">
+          <img class="hud-avatar-img" src="assets/ui/avatar_1.png" alt="Hana" />
+          <img class="hud-avatar-frame" src="assets/ui/frame_avatar.png" alt="" />
+        </button>
+        <span id="header-title">Hana</span>
+      </div>
+      <div class="hud-stats">
+        <button id="btn-audio-toggle" class="stat-pill audio-pill" title="Bật/Tắt âm thanh"><img id="audio-icon-img" src="assets/ui/icon_sound.png" alt="Sound" /></button>
+        <button id="hud-stamina-btn" class="stat-pill stamina-pill" title="Năng lượng (15 mặc định / 25 tối đa)">❤️ <strong id="stamina-count">15/15</strong></button>
+        <span class="stat-pill coin-pill">🪙 <strong id="coin-count">300</strong></span>
+      </div>
+    </header>
+
+    <!-- Screen 1: Home (Native Mobile Boutique) -->
+    <section id="screen-home" class="screen active">
+      <div class="home-stage-wrap" id="home-stage-wrap">
+        <div class="home-progress-badge">
+          <span>Ải <strong id="home-unlocked-lv">1</strong>/200</span>
+          <span>•</span>
+          <span>⭐ <strong id="home-total-stars">0</strong></span>
+        </div>
+        <img class="home-model-shadow" src="assets/ui/shadow_model.png" alt="" />
+        <div id="home-laya-host" class="laya-host"></div>
+
+        <!-- Floating Right-Side Native Game Buttons -->
+        <div class="home-side-actions">
+          <button id="btn-go-shop" class="side-sprite-btn" title="Shop &amp; Kho Đồ">
+            <img src="assets/ui/shop_btn.png" alt="Shop" />
+            <span>Shop</span>
+          </button>
+          <button id="btn-go-wardrobe" class="side-sprite-btn" title="Thay Đồ">
+            <img src="assets/ui/task_btn.png" alt="Thay Đồ" />
+            <span>Thay Đồ</span>
+          </button>
+          <button id="btn-parent-corner" class="side-sprite-btn side-study-btn" title="Góc Phụ Huynh / Thành Tích">
+            <span class="side-emoji-badge">📊</span>
+            <span>Học tập</span>
+          </button>
+        </div>
+
+        <div class="home-bottom-cta">
+          <button id="btn-go-map" class="home-start-btn">
+            <span>KHỞI HÀNH • 200 ẢI</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 2: Candy-Crush-Style 200-Level Saga Map -->
+    <section id="screen-map" class="screen">
+      <div class="map-chapter-bar">
+        <div class="chapter-info">
+          <div id="map-chapter-name" class="chapter-name">Chương 1/10: Phố Kẹo Ngọt</div>
+          <div id="map-chapter-range" class="chapter-range">Ải 1 - 20</div>
+        </div>
+        <button id="btn-chapter-story" class="mini-btn" title="Xem cốt truyện chương">📖 Truyện</button>
+        <button id="btn-jump-current" class="mini-btn">Hiện tại</button>
+      </div>
+
+      <div id="map-scroll" class="map-scroll">
+        <div id="map-canvas" class="map-canvas">
+          <svg id="map-svg" class="map-svg" viewBox="0 0 340 1320" preserveAspectRatio="none"></svg>
+          <div id="map-nodes" class="map-nodes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 3: Archive & Shop (Kho Đồ Ngôi Sao Thời Trang) -->
+    <section id="screen-shop" class="screen">
+      <div class="archive-topbar">
+        <div class="archive-progress-wrap">
+          <div class="archive-progress-text">
+            <span id="shop-cat-progress">Đầm: 4/55</span>
+            <span id="shop-count-label">Tổng: 64/494</span>
+          </div>
+          <div class="archive-progress-bar">
+            <div id="shop-progress-fill" class="archive-progress-fill"></div>
+          </div>
+        </div>
+        <button id="btn-shop-filter" class="mini-btn">Chưa mua</button>
+      </div>
+      <div class="archive-body">
+        <aside id="shop-category-tabs" class="archive-sidebar"></aside>
+        <div id="shop-grid" class="archive-grid"></div>
+      </div>
+    </section>
+
+    <!-- Screen 4: Dress-up & Makeup Studio (Love Nikki style) -->
+    <section id="screen-studio" class="screen">
+      <div class="stage-wrap nikki-stage" id="studio-stage-wrap">
+        <div id="laya-stage-host" class="laya-host"></div>
+
+        <!-- Theme tag badge -->
+        <div class="studio-theme-chip" id="studio-theme-chip">
+          <div id="studio-theme-name" class="theme-name">Phòng Thử Đồ</div>
+          <div id="studio-theme-styles" class="theme-tags"></div>
+        </div>
+
+        <!-- Slim left-side vertical tool rail -->
+        <div class="studio-side-tools">
+          <button id="btn-hint" class="studio-tool-btn" title="Nhắc nhở"><span>💡</span><span>Gợi ý</span></button>
+          <button id="btn-reset-outfit" class="studio-tool-btn" title="Xóa đồ"><span>↺</span><span>Xóa</span></button>
+          <button id="btn-studio-to-shop" class="studio-tool-btn" title="Shop"><span>🛍️</span><span>Shop</span></button>
+        </div>
+
+        <!-- Passive English Learning Speech Bubble -->
+        <div id="studio-en-bubble" class="studio-en-bubble hidden">
+          <span class="en-bubble-spk">🔊</span>
+          <span id="studio-en-text">Pink dress</span>
+        </div>
+
+        <!-- Bottom-left round Sẵn sàng / Lưu Đồ button -->
+        <button id="btn-battle" class="nikki-finish-btn">Sẵn sàng</button>
+        <button id="btn-save-wardrobe" class="nikki-finish-btn hidden">Lưu Đồ</button>
+
+        <!-- Right-side semi-transparent vertical wardrobe drawer -->
+        <aside class="nikki-drawer">
+          <div id="category-tabs" class="nikki-cat-tabs"></div>
+          <div id="item-grid" class="nikki-item-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Screen 5: Fashion Battle & Judging (VS Runway style) -->
+    <section id="screen-battle" class="screen">
+      <div class="battle-runway" id="battle-arena">
+        <div class="battle-top-hud">
+          <div class="battle-score-bar">
+            <span class="b-side b-left">HANA <strong id="battle-player-top">0</strong></span>
+            <span id="battle-theme-title" class="b-title">Ải 1</span>
+            <span class="b-side b-right"><strong id="battle-opp-top">0</strong> <span id="battle-opp-name">Đối thủ</span></span>
+          </div>
+          <div id="battle-status-text" class="battle-status-pill">Đang chuẩn bị lên sàn...</div>
+        </div>
+
+        <div class="battle-fighters-layer">
+          <div id="battle-player-host" class="battle-laya-host"></div>
+          <div id="battle-opp-host" class="battle-laya-host"></div>
+        </div>
+
+        <div class="vs-emblem"><img src="assets/ui/vs.png" alt="VS" /></div>
+
+        <div class="score-plaque plaque-left" id="battle-player-plaque">
+          <div class="plaque-label">ĐIỂM HANA</div>
+          <div class="plaque-val" id="battle-player-score">0</div>
+        </div>
+
+        <div class="score-plaque plaque-right" id="battle-opp-plaque">
+          <div class="plaque-label">ĐỐI THỦ</div>
+          <div class="plaque-val" id="battle-opp-score">0</div>
+        </div>
+
+        <!-- Bottom 5 style judging circles -->
+        <div id="battle-style-badges" class="battle-style-badges"></div>
+
+        <!-- Result Overlay Modal -->
+        <div id="battle-result-card" class="battle-result-overlay hidden">
+          <div class="battle-result-box">
+            <div id="result-banner" class="result-banner">CHIẾN THẮNG!</div>
+            <div id="result-stars" class="result-stars">⭐⭐⭐</div>
+            <div id="result-scores-summary" class="result-scores-summary">2590 vs 1200</div>
+            <div id="result-dialogue" class="result-dialogue"></div>
+            <div id="result-reward" class="result-reward">+100 🪙</div>
+            <div class="result-actions">
+              <button id="btn-retry-dress" class="btn-secondary">Đấu Lại (-1 ❤️)</button>
+              <button id="btn-battle-map" class="btn-secondary">Bản Đồ</button>
+              <button id="btn-next-theme" class="btn-primary">Ải Tiếp (-1 ❤️)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Preview Modal -->
+    <div id="level-modal" class="modal hidden">
+      <div class="modal-card">
+        <h3 id="lv-modal-title">Ải 1</h3>
+        <p id="lv-modal-desc"></p>
+        <div id="lv-modal-styles" class="modal-tags"></div>
+        <div id="lv-modal-opp" class="hint-opp"></div>
+        <div id="lv-modal-reward" class="modal-reward"></div>
+        <div class="modal-actions">
+          <button id="btn-close-lv-modal" class="btn-secondary">Đóng</button>
+          <button id="btn-enter-level" class="btn-primary">Vào Phòng Đấu (-1 ❤️)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3-Subject Grade 2 Study Mini-Game Popup -->
+    <div id="english-quiz-modal" class="modal hidden">
+      <div class="modal-card eq-card">
+        <div class="eq-top-row">
+          <span id="eq-stage-badge" class="eq-stage-badge">🎁 Hộp Quà Bí Ẩn</span>
+          <span id="eq-progress-badge" class="eq-progress-badge">Câu 1/3</span>
+        </div>
+        <div class="eq-assistant-row">
+          <div class="eq-avatar">🐱</div>
+          <div id="eq-assistant-msg" class="eq-assistant-msg">Hana ơi! Trả lời 3 câu để nhận +2 ❤️ nhé!</div>
+        </div>
+        <div id="eq-spinner-box" class="eq-spinner-box hidden">
+          <div class="eq-spinner-label">Đang quay chọn môn học...</div>
+          <div id="eq-spinner-text" class="eq-spinner-text">🧮 Toán Lớp 2</div>
+        </div>
+        <div id="eq-question-body">
+          <div id="eq-visual-area" class="eq-visual-area"></div>
+          <div id="eq-prompt-vi" class="eq-prompt-vi">...</div>
+          <div class="eq-speak-row">
+            <button id="btn-eq-speak" class="btn-secondary eq-speak-btn">🔊 Nghe đọc đề</button>
+          </div>
+          <div id="eq-lock-banner" class="eq-lock-banner hidden">⏳ Bé chờ 3 giây rồi nghe lại thật kỹ nhé!</div>
+          <div id="eq-options" class="eq-options"></div>
+        </div>
+        <div id="eq-reward-banner" class="eq-reward-banner hidden"></div>
+        <div class="modal-actions eq-actions">
+          <button id="btn-eq-close" class="btn-secondary">Đóng</button>
+          <button id="btn-eq-done" class="btn-primary hidden">Nhận Tim ❤️</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Parent Dashboard Modal (Góc Phụ Huynh / Thành Tích) -->
+    <div id="parent-modal" class="modal hidden">
+      <div class="modal-card">
+        <h3>📊 Góc Phụ Huynh • Thành Tích Học Tập</h3>
+        <p>Theo dõi tiến độ 3 môn Lớp 2 của <strong>Kiều Nguyễn Khánh Ngọc (Hana)</strong>:</p>
+        <div class="parent-subj-list">
+          <div class="parent-subj-row"><span class="eq-stage-badge subj-math">🧮 Toán</span><strong id="p-math-stat">0 câu • Tier 1</strong></div>
+          <div class="parent-subj-row"><span class="eq-stage-badge subj-vi">📖 Tiếng Việt</span><strong id="p-vi-stat">0 câu • Tier 1</strong></div>
+          <div class="parent-subj-row"><span class="eq-stage-badge subj-en">🔤 Tiếng Anh</span><strong id="p-en-stat">0 câu • Tier 1</strong></div>
+        </div>
+        <div class="hint-opp" id="p-refill-stat">Lượt học hồi Tim hôm nay: 0/10 • Năng lượng: 15/15 (tối đa 25)</div>
+        <div class="modal-actions">
+          <button id="btn-close-parent" class="btn-primary">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Story / Character Dialogue Overlay (Visual Novel style) -->
+    <div id="story-overlay" class="story-overlay hidden">
+      <div class="story-top">
+        <span id="story-scene-tag" class="story-scene-tag">Chương 1 • Mở Đầu</span>
+        <button id="btn-story-skip" class="nikki-pill pill-reset">Bỏ qua ⏭️</button>
+      </div>
+      <div class="story-portraits">
+        <div id="story-avatar" class="story-avatar">👧</div>
+      </div>
+      <div class="story-box">
+        <div id="story-speaker" class="story-speaker">Mina</div>
+        <div id="story-text" class="story-text">...</div>
+        <div class="story-footer">
+          <span id="story-progress" class="story-progress">1 / 3</span>
+          <button id="btn-story-next" class="btn-primary">Tiếp ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Profile Modal (Kiều Nguyễn Khánh Ngọc - Hana) -->
+    <div id="profile-modal" class="modal hidden">
+      <div class="modal-card profile-card">
+        <div class="profile-header">
+          <div class="profile-avatar-lg">
+            <img class="hud-avatar-img" src="assets/ui/avatar_1.png" alt="Hana" />
+            <img class="hud-avatar-frame" src="assets/ui/frame_avatar.png" alt="" />
+          </div>
+          <div class="profile-title-col">
+            <div class="profile-nick-pill">✨ Hana ✨</div>
+            <div class="profile-fullname">Kiều Nguyễn Khánh Ngọc</div>
+            <div id="profile-rank" class="profile-rank">Thực Tập Sinh Thời Trang</div>
+          </div>
+        </div>
+        <div class="profile-stats-grid">
+          <div class="profile-stat-box"><span>Ải hiện tại</span><strong id="profile-level">1/200</strong></div>
+          <div class="profile-stat-box"><span>Tổng sao</span><strong id="profile-stars">0 ⭐</strong></div>
+          <div class="profile-stat-box"><span>Tiếng Anh</span><strong id="profile-english">Chặng 1 (0 câu)</strong></div>
+        </div>
+        <div class="profile-dedication">Quà tặng đặc biệt dành riêng cho <strong>Kiều Nguyễn Khánh Ngọc (Hana)</strong> 💖</div>
+        <div class="modal-actions">
+          <button id="btn-close-profile" class="btn-primary">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hint Modal -->
+    <div id="hint-modal" class="modal hidden">
+      <div class="modal-card">
+        <h3 id="hint-title">Gợi Ý Chủ Đề</h3>
+        <p id="hint-desc"></p>
+        <div id="hint-opp-info" class="hint-opp"></div>
+        <button id="btn-close-hint" class="btn-primary">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data/catalog.js?v=29"></script>
+  <script src="data/levels.js?v=29"></script>
+  <script src="data/curriculum_grade2_all.js?v=29"></script>
+  <script src="js/anime-character.js?v=29"></script>
+  <script src="js/story.js?v=29"></script>
+  <script src="js/study-quiz.js?v=29"></script>
+  <script src="js/app.js?v=29"></script>
+  <script>
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    }
+  </script>
+</body>
+</html>

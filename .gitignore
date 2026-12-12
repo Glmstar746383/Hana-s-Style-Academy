@@ -1,0 +1,14 @@
+re_output/
+tools/
+android-wrapper/
+fashion_game_backgrounds_pack_v2/
+*.apk
+*.zip
+*.txt
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/game/
+android/local.properties
+.DS_Store
+Thumbs.db
