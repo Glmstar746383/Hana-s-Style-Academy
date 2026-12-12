@@ -153,8 +153,14 @@
     badge.textContent = info.icon + " " + info.label + " • Tier " + tier;
   }
 
+  function setMomoMood(mood) {
+    var img = document.querySelector(".eq-avatar-img");
+    if (img) img.src = "assets/ui/momo_" + (mood || "curious") + ".jpg";
+  }
+
   function renderQuestion() {
     clearTimers();
+    setMomoMood("curious");
     var subj = session.subjectMode === "mixed" ? pickWeightedSubject() : session.chosenSubject;
     var q = pickQuestionForSubject(subj);
     if (!q) return;
@@ -234,6 +240,7 @@
 
     if (optVal === q.answer) {
       clearTimers();
+      setMomoMood("happy");
       btn.classList.add("correct");
       st.correct += 1;
       st.streak += 1;
@@ -261,6 +268,7 @@
     btn.classList.remove("shake");
     void btn.offsetWidth;
     btn.classList.add("shake");
+    setMomoMood("sad");
     document.getElementById("eq-assistant-msg").textContent = "Chưa đúng rồi! Bé thử chọn lại nhé!";
     speak(q.subject === "english" ? "Oops, try again!" : "Chưa đúng rồi, thử lại nhé!", q.lang || "vi-VN");
 
@@ -286,6 +294,7 @@
 
   function finishSession() {
     clearTimers();
+    setMomoMood("excited");
     session.finished = true;
     session.locked = true;
 

@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 34,
   "files": [
     "index.html",
     "manifest.json",
@@ -12,6 +12,9 @@
     "data/catalog.js",
     "data/levels.js",
     "data/curriculum_grade2_all.js",
-    "assets/ui/momo_face.png"
+    "assets/ui/momo_happy.jpg",
+    "assets/ui/momo_curious.jpg",
+    "assets/ui/momo_excited.jpg",
+    "assets/ui/momo_sad.jpg"
   ]
 }

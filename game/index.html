@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ff8dad" />
   <title>Đấu Trường Thời Trang</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=33" />
+  <link rel="stylesheet" href="css/style.css?v=34" />
 </head>
 <body>
   <div id="app">
@@ -215,7 +215,7 @@
           <span id="eq-progress-badge" class="eq-progress-badge">Câu 1/3</span>
         </div>
         <div class="eq-assistant-row">
-          <div class="eq-avatar"><img class="eq-avatar-img" src="assets/ui/momo_face.png" alt="Momo" /></div>
+          <div class="eq-avatar"><img class="eq-avatar-img" src="assets/ui/momo_curious.jpg" alt="Momo" /></div>
           <div id="eq-assistant-msg" class="eq-assistant-msg">Hana ơi! Trả lời 3 câu để nhận +2 ❤️ nhé!</div>
         </div>
         <div id="eq-spinner-box" class="eq-spinner-box hidden">
@@ -268,7 +268,7 @@
         </div>
         <div id="story-right-slot" class="story-char-slot slot-right">
           <div id="story-opp-host" class="story-laya-host"></div>
-          <div id="story-momo-badge" class="story-momo-badge hidden"><img id="story-momo-img" class="story-momo-img" src="assets/ui/momo_face.png" alt="Momo" /></div>
+          <div id="story-momo-badge" class="story-momo-badge hidden"><img id="story-momo-img" class="story-momo-img" src="assets/ui/momo_happy.jpg" alt="Momo" /></div>
         </div>
       </div>
       <div class="story-box">
@@ -285,17 +285,18 @@
     <div id="profile-modal" class="modal hidden">
       <div class="modal-card profile-card">
         <div class="profile-header">
-          <div class="profile-avatar-lg">
+          <button id="btn-profile-avatar-tap" class="profile-avatar-lg profile-avatar-btn" title="Chạm để đổi ảnh đại diện">
             <img class="hud-avatar-img" src="assets/ui/avatar_1.png" alt="Hana" />
             <img class="hud-avatar-frame" src="assets/ui/frame_avatar.png" alt="" />
-          </div>
+            <span class="avatar-edit-badge">📷</span>
+          </button>
           <div class="profile-title-col">
             <div class="profile-nick-pill">✨ Hana ✨</div>
             <div class="profile-fullname">Kiều Nguyễn Khánh Ngọc</div>
             <div id="profile-rank" class="profile-rank">Thực Tập Sinh Thời Trang</div>
           </div>
         </div>
-        <div class="profile-avatar-actions">
+        <div id="profile-avatar-actions" class="profile-avatar-actions hidden">
           <button id="btn-avatar-upload" class="mini-btn">🖼️ Chọn ảnh</button>
           <button id="btn-avatar-camera" class="mini-btn">📷 Chụp ảnh</button>
           <button id="btn-avatar-reset" class="mini-btn">↺ Mặc định</button>
@@ -334,7 +335,7 @@
           </div>
           <div class="settings-row">
             <span>Phiên bản hiện tại</span>
-            <strong id="settings-version" class="settings-ver-pill">v33 • Offline</strong>
+            <strong id="settings-version" class="settings-ver-pill">v34 • Offline</strong>
           </div>
         </div>
         <div class="settings-update-box">
@@ -361,13 +362,13 @@
     </div>
   </div>
 
-  <script src="data/catalog.js?v=33"></script>
-  <script src="data/levels.js?v=33"></script>
-  <script src="data/curriculum_grade2_all.js?v=33"></script>
-  <script src="js/anime-character.js?v=33"></script>
-  <script src="js/story.js?v=33"></script>
-  <script src="js/study-quiz.js?v=33"></script>
-  <script src="js/app.js?v=33"></script>
+  <script src="data/catalog.js?v=34"></script>
+  <script src="data/levels.js?v=34"></script>
+  <script src="data/curriculum_grade2_all.js?v=34"></script>
+  <script src="js/anime-character.js?v=34"></script>
+  <script src="js/story.js?v=34"></script>
+  <script src="js/study-quiz.js?v=34"></script>
+  <script src="js/app.js?v=34"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

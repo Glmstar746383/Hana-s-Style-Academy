@@ -10,6 +10,7 @@
   var SoundManager = {
     muted: false,
     unlocked: false,
+    pausedBySystem: false,
     currentBgm: null,
     bgmAudio: null,
     sfxCache: {},
@@ -22,11 +23,40 @@
       document.addEventListener("pointerdown", function () {
         if (!self.unlocked) {
           self.unlocked = true;
-          if (!self.muted && self.currentBgm) {
+          if (!self.muted && !self.pausedBySystem && self.currentBgm) {
             self.playBgm(self.currentBgm);
           }
         }
       }, { passive: true });
+      document.addEventListener("visibilitychange", function () {
+        self.setPausedBySystem(document.hidden);
+      });
+      window.addEventListener("pagehide", function () {
+        self.setPausedBySystem(true);
+      });
+      window.addEventListener("blur", function () {
+        self.setPausedBySystem(true);
+      });
+      window.addEventListener("focus", function () {
+        if (!document.hidden) self.setPausedBySystem(false);
+      });
+    },
+    setPausedBySystem: function (paused) {
+      this.pausedBySystem = !!paused;
+      if (this.pausedBySystem) {
+        if (this.bgmAudio) {
+          try { this.bgmAudio.pause(); } catch (e) {}
+        }
+        var keys = Object.keys(this.sfxCache || {});
+        for (var i = 0; i < keys.length; i++) {
+          try { this.sfxCache[keys[i]].pause(); } catch (e) {}
+        }
+        try {
+          if (window.speechSynthesis) window.speechSynthesis.cancel();
+        } catch (e) {}
+      } else if (!this.muted && this.unlocked && this.currentBgm && this.bgmAudio) {
+        this.bgmAudio.play().catch(function () {});
+      }
     },
     updateBtn: function () {
       var img = document.getElementById("audio-icon-img");
@@ -59,7 +89,7 @@
       audio.loop = true;
       audio.volume = 0.35;
       this.bgmAudio = audio;
-      if (!this.muted && this.unlocked) {
+      if (!this.muted && !this.pausedBySystem && this.unlocked) {
         audio.play().catch(function () {});
       }
     },
@@ -1330,7 +1360,7 @@
     if ($("btn-settings")) {
       $("btn-settings").onclick = function () {
         SoundManager.updateBtn();
-        var ver = 33;
+        var ver = 34;
         if (window.AndroidUpdater && typeof window.AndroidUpdater.getLocalVersion === "function") {
           ver = window.AndroidUpdater.getLocalVersion();
         }
@@ -1366,7 +1396,7 @@
         fetch("version.json?t=" + Date.now(), { cache: "no-store" })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 33) + ". Đang làm mới...";
+            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 34) + ". Đang làm mới...";
             setTimeout(function () { location.reload(); }, 600);
           })
           .catch(function () {
@@ -1402,20 +1432,52 @@
       }
       $("profile-modal").classList.remove("hidden");
     };
+    window.onAppBackgrounded = function (hidden) {
+      SoundManager.setPausedBySystem(!!hidden);
+    };
+    window.onNativeAvatarPicked = function (dataUrl) {
+      if (!dataUrl) return;
+      state.save.customAvatar = dataUrl;
+      persistSave();
+      applyAvatarToUi();
+      if ($("profile-avatar-actions")) $("profile-avatar-actions").classList.add("hidden");
+    };
+    if ($("btn-profile-avatar-tap")) {
+      $("btn-profile-avatar-tap").onclick = function () {
+        if ($("profile-avatar-actions")) $("profile-avatar-actions").classList.toggle("hidden");
+      };
+    }
     if ($("btn-close-profile")) {
       $("btn-close-profile").onclick = function () {
+        if ($("profile-avatar-actions")) $("profile-avatar-actions").classList.add("hidden");
         $("profile-modal").classList.add("hidden");
       };
     }
-    if ($("btn-avatar-upload") && $("avatar-file-input")) {
-      $("btn-avatar-upload").onclick = function () { $("avatar-file-input").click(); };
+    if ($("btn-avatar-upload")) {
+      $("btn-avatar-upload").onclick = function () {
+        if (window.AndroidAvatar && typeof window.AndroidAvatar.pickFromGallery === "function") {
+          window.AndroidAvatar.pickFromGallery();
+        } else if ($("avatar-file-input")) {
+          $("avatar-file-input").click();
+        }
+      };
+    }
+    if ($("avatar-file-input")) {
       $("avatar-file-input").onchange = function (e) {
         if (e.target.files && e.target.files[0]) handleAvatarFile(e.target.files[0]);
         e.target.value = "";
       };
     }
-    if ($("btn-avatar-camera") && $("avatar-camera-input")) {
-      $("btn-avatar-camera").onclick = function () { $("avatar-camera-input").click(); };
+    if ($("btn-avatar-camera")) {
+      $("btn-avatar-camera").onclick = function () {
+        if (window.AndroidAvatar && typeof window.AndroidAvatar.captureFromCamera === "function") {
+          window.AndroidAvatar.captureFromCamera();
+        } else if ($("avatar-camera-input")) {
+          $("avatar-camera-input").click();
+        }
+      };
+    }
+    if ($("avatar-camera-input")) {
       $("avatar-camera-input").onchange = function (e) {
         if (e.target.files && e.target.files[0]) handleAvatarFile(e.target.files[0]);
         e.target.value = "";
@@ -1426,6 +1488,7 @@
         delete state.save.customAvatar;
         persistSave();
         applyAvatarToUi();
+        if ($("profile-avatar-actions")) $("profile-avatar-actions").classList.add("hidden");
       };
     }
     $("btn-parent-corner").onclick = function () {
