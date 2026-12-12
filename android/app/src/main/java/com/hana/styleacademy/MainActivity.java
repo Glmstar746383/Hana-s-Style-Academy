@@ -1,16 +1,23 @@
 package com.hana.styleacademy;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -34,14 +41,19 @@ public class MainActivity extends Activity {
     private static final String VIRTUAL_HOST = "hana.local";
     private static final String START_URL = "https://hana.local/index.html";
     private static final String REMOTE_BASE = "https://glmstar746383.github.io/Hana-s-Style-Academy/";
-    private static final int BUNDLED_VERSION = 32;
+    private static final int BUNDLED_VERSION = 33;
     private static final String PREFS_NAME = "hana_updater_prefs";
     private static final String KEY_LOCAL_VERSION = "local_version";
+
+    private static final int REQ_FILE_CHOOSER = 1001;
+    private static final int REQ_CAMERA_CAPTURE = 1002;
+    private static final int REQ_CAMERA_PERM = 2001;
 
     private WebView webView;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private volatile boolean updating = false;
+    private ValueCallback<Uri[]> filePathCallback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -104,6 +116,24 @@ public class MainActivity extends Activity {
                     .show();
                 return true;
             }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
+                filePathCallback = callback;
+                if (params != null && params.isCaptureEnabled()) {
+                    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERM);
+                    } else {
+                        launchCameraCapture();
+                    }
+                } else {
+                    launchGalleryPicker();
+                }
+                return true;
+            }
         });
 
         webView.setWebViewClient(new WebViewClient() {
@@ -126,6 +156,68 @@ public class MainActivity extends Activity {
 
         // Always boot 100% offline from local/bundled files
         webView.loadUrl(START_URL);
+    }
+
+    private void launchGalleryPicker() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+            startActivityForResult(Intent.createChooser(intent, "Chọn ảnh đại diện"), REQ_FILE_CHOOSER);
+        } catch (Exception e) {
+            if (filePathCallback != null) {
+                filePathCallback.onReceiveValue(null);
+                filePathCallback = null;
+            }
+        }
+    }
+
+    private void launchCameraCapture() {
+        try {
+            Intent camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            if (camIntent.resolveActivity(getPackageManager()) != null) {
+                startActivityForResult(camIntent, REQ_CAMERA_CAPTURE);
+            } else {
+                launchGalleryPicker();
+            }
+        } catch (Exception e) {
+            launchGalleryPicker();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CAMERA_PERM) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                launchCameraCapture();
+            } else {
+                launchGalleryPicker();
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (filePathCallback == null) return;
+        Uri[] results = null;
+        if (requestCode == REQ_CAMERA_CAPTURE && resultCode == RESULT_OK && data != null && data.getExtras() != null) {
+            Object extra = data.getExtras().get("data");
+            if (extra instanceof Bitmap) {
+                try {
+                    File f = new File(getCacheDir(), "avatar_cam_" + System.currentTimeMillis() + ".jpg");
+                    try (FileOutputStream fos = new FileOutputStream(f)) {
+                        ((Bitmap) extra).compress(Bitmap.CompressFormat.JPEG, 90, fos);
+                    }
+                    results = new Uri[]{ Uri.fromFile(f) };
+                } catch (Exception ignored) {}
+            }
+        } else if (requestCode == REQ_FILE_CHOOSER) {
+            results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+        }
+        filePathCallback.onReceiveValue(results);
+        filePathCallback = null;
     }
 
     private WebResourceResponse openLocalOrAsset(String relPath) {

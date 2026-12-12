@@ -1,5 +1,5 @@
 {
-  "version": 32,
+  "version": 33,
   "files": [
     "index.html",
     "manifest.json",
@@ -11,6 +11,7 @@
     "js/app.js",
     "data/catalog.js",
     "data/levels.js",
-    "data/curriculum_grade2_all.js"
+    "data/curriculum_grade2_all.js",
+    "assets/ui/momo_face.png"
   ]
 }

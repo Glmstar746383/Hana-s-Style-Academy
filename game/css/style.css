@@ -101,7 +101,19 @@ html, body {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
+}
+.profile-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.profile-avatar-actions .mini-btn {
+  flex: 1;
+  font-size: 10.5px;
+  padding: 5px 6px;
+  text-align: center;
 }
 .profile-avatar-lg {
   position: relative;
@@ -1448,18 +1460,19 @@ html, body {
 }
 .story-momo-badge {
   position: absolute;
-  bottom: 112px;
-  right: 36px;
-  width: 92px;
-  height: 92px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, #fff8fb, #ffbdd4);
-  border: 3.5px solid #fff;
+  bottom: 92px;
+  right: 20px;
+  width: 138px;
+  height: 138px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  font-size: 48px;
-  box-shadow: 0 6px 18px rgba(145, 70, 100, 0.28);
+  pointer-events: none;
+}
+.story-momo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .story-box {
   position: relative;
@@ -1563,8 +1576,17 @@ html, body {
   margin-bottom: 10px;
 }
 .eq-avatar {
-  font-size: 26px;
-  line-height: 1;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.eq-avatar-img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
 }
 .eq-assistant-msg {
   font-size: 12px;

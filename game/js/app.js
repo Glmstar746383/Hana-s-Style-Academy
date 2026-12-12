@@ -250,7 +250,43 @@
       state.save.homeOutfit = buildDefaultOutfit();
     }
     refreshDailyStamina();
+    applyAvatarToUi();
     persistSave();
+  }
+
+  function applyAvatarToUi() {
+    var src = (state.save && state.save.customAvatar) ? state.save.customAvatar : "assets/ui/avatar_1.png";
+    var imgs = document.querySelectorAll(".hud-avatar-img");
+    for (var i = 0; i < imgs.length; i++) {
+      imgs[i].src = src;
+    }
+  }
+
+  function handleAvatarFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var dataUrl = ev.target && ev.target.result;
+      if (!dataUrl) return;
+      var img = new Image();
+      img.onload = function () {
+        var size = 256;
+        var canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        var ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        var minSide = Math.min(img.width, img.height);
+        var sx = Math.floor((img.width - minSide) / 2);
+        var sy = Math.floor((img.height - minSide) / 2);
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        state.save.customAvatar = canvas.toDataURL("image/jpeg", 0.85);
+        persistSave();
+        applyAvatarToUi();
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
   }
 
   function persistSave() {
@@ -616,7 +652,7 @@
         btn.innerHTML = crownHtml + "<span>" + lvId + "</span>" + starsHtml;
         btn.onclick = function () {
           if (lvId > state.save.unlockedLevel) {
-            alert("Hãy vượt qua ải " + (lvId - 1) + " để mở khóa ải " + lvId + "!");
+            alert("Em Hana hãy vượt qua ải " + (lvId - 1) + " để mở khóa ải " + lvId + " nhé!");
             return;
           }
           SoundManager.playSfx("btn_normal");
@@ -872,12 +908,12 @@
           buyBtn.onclick = function () {
             var price = getItemCoinPrice(item);
             if (state.save.coins < price) {
-              alert("Bạn cần " + price + " 🪙 để mua món này!");
+              alert("Em Hana cần " + price + " 🪙 để mua món này nhé!");
               return;
             }
             openConfirm(
               "Xác nhận mua đồ",
-              "Bạn có chắc muốn mua \"" + item.name + "\" với giá " + price + " 🪙 không?",
+              "Em Hana có chắc muốn mua \"" + item.name + "\" với giá " + price + " 🪙 không?",
               "Mua ngay",
               function () {
                 if (state.save.coins < price) return;
@@ -1056,12 +1092,12 @@
     if (!state.save.ownedItems[item.id]) {
       var price = getItemCoinPrice(item);
       if (state.save.coins < price) {
-        alert("Bạn chưa sở hữu món này (cần " + price + " 🪙). Hãy vào Cửa Hàng hoặc đấu ải để kiếm thêm!");
+        alert("Em Hana chưa sở hữu món này (cần " + price + " 🪙). Hãy vào Cửa Hàng hoặc đấu ải để kiếm thêm nhé!");
         return;
       }
       openConfirm(
         "Xác nhận mua đồ",
-        "Bạn có chắc muốn mua \"" + item.name + "\" với giá " + price + " 🪙 không?",
+        "Em Hana có chắc muốn mua \"" + item.name + "\" với giá " + price + " 🪙 không?",
         "Mua ngay",
         function () {
           if (state.save.coins < price) return;
@@ -1262,8 +1298,8 @@
     updateHud();
 
     $("battle-status-text").textContent = won
-      ? "Chúc mừng! Bạn đã vượt qua " + lv.opponent.name + "!"
-      : "Chưa đủ điểm! Hãy mua thêm đồ ở Shop hoặc phối đồ hợp chủ đề hơn.";
+      ? "Chúc mừng! Em Hana đã vượt qua " + lv.opponent.name + "!"
+      : "Chưa đủ điểm rồi! Em Hana hãy mua thêm đồ ở Shop hoặc phối đồ hợp chủ đề hơn nhé!";
 
     $("result-banner").innerHTML = '<img class="result-banner-img" src="assets/ui/' + (won ? "txt_win.png" : "txt_lost.png") + '" alt="' + (won ? "CHIẾN THẮNG" : "THUA CUỘC") + '" />';
     var starHtml = "";
@@ -1294,7 +1330,7 @@
     if ($("btn-settings")) {
       $("btn-settings").onclick = function () {
         SoundManager.updateBtn();
-        var ver = 32;
+        var ver = 33;
         if (window.AndroidUpdater && typeof window.AndroidUpdater.getLocalVersion === "function") {
           ver = window.AndroidUpdater.getLocalVersion();
         }
@@ -1330,7 +1366,7 @@
         fetch("version.json?t=" + Date.now(), { cache: "no-store" })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 32) + ". Đang làm mới...";
+            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 33) + ". Đang làm mới...";
             setTimeout(function () { location.reload(); }, 600);
           })
           .catch(function () {
@@ -1366,9 +1402,32 @@
       }
       $("profile-modal").classList.remove("hidden");
     };
-    $("btn-close-profile").onclick = function () {
-      $("profile-modal").classList.add("hidden");
-    };
+    if ($("btn-close-profile")) {
+      $("btn-close-profile").onclick = function () {
+        $("profile-modal").classList.add("hidden");
+      };
+    }
+    if ($("btn-avatar-upload") && $("avatar-file-input")) {
+      $("btn-avatar-upload").onclick = function () { $("avatar-file-input").click(); };
+      $("avatar-file-input").onchange = function (e) {
+        if (e.target.files && e.target.files[0]) handleAvatarFile(e.target.files[0]);
+        e.target.value = "";
+      };
+    }
+    if ($("btn-avatar-camera") && $("avatar-camera-input")) {
+      $("btn-avatar-camera").onclick = function () { $("avatar-camera-input").click(); };
+      $("avatar-camera-input").onchange = function (e) {
+        if (e.target.files && e.target.files[0]) handleAvatarFile(e.target.files[0]);
+        e.target.value = "";
+      };
+    }
+    if ($("btn-avatar-reset")) {
+      $("btn-avatar-reset").onclick = function () {
+        delete state.save.customAvatar;
+        persistSave();
+        applyAvatarToUi();
+      };
+    }
     $("btn-parent-corner").onclick = function () {
       refreshDailyStamina();
       if (window.StudyQuiz) {
@@ -1450,7 +1509,7 @@
     $("btn-save-wardrobe").onclick = function () {
       state.save.homeOutfit = cloneOutfit(state.playerOutfit);
       persistSave();
-      alert("Đã lưu trang phục cho nhân vật!");
+      alert("Đã lưu trang phục cho em Hana rồi!");
       openHome();
     };
     $("btn-hint").onclick = function () {
@@ -1483,7 +1542,7 @@
     $("btn-battle").onclick = function () {
       openConfirm(
         "Xác nhận lên sàn",
-        "Hana đã phối đồ xong và chắc chắn muốn thi đấu chưa?",
+        "Em Hana đã phối đồ xong và chắc chắn muốn thi đấu chưa?",
         "Chắc chắn",
         function () {
           SoundManager.playSfx("camera");

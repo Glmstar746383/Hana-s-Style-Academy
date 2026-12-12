@@ -158,7 +158,6 @@
 
         if (momoBadge && oppHost) {
           if (isMomo || !cfg.oppOutfit) {
-            momoBadge.textContent = line.avatar || "🐱";
             momoBadge.classList.remove("hidden");
             oppHost.classList.add("hidden");
           } else {
