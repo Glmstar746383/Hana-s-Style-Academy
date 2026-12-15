@@ -268,12 +268,21 @@ html, body {
 .settings-pill svg {
   display: block;
 }
+.settings-card { max-height: 86vh; overflow-y: auto; }
 .settings-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-bottom: 10px;
 }
+.settings-sliders { display: grid; gap: 6px; margin: 8px 0 12px; }
+.settings-slider-row { background: #fff4f8; border: 1px solid #f2cad8; border-radius: 11px; padding: 6px 10px 7px; }
+.settings-slider-head { display: flex; justify-content: space-between; align-items: center; color: #6b2944; font-size: 12px; font-weight: 700; }
+.settings-slider-val { color: #d44773; font-variant-numeric: tabular-nums; }
+.settings-slider { display: block; width: 100%; height: 18px; margin: 2px 0 0; accent-color: #ef5d8a; }
+.settings-slider::-webkit-slider-runnable-track { height: 5px; background: #f4cada; border-radius: 99px; }
+.settings-slider::-webkit-slider-thumb { margin-top: -5px; width: 15px; height: 15px; border-radius: 50%; background: #ef5d8a; border: 2px solid #fff; box-shadow: 0 1px 4px #b84e7180; -webkit-appearance: none; }
+.settings-slider:disabled { opacity: .55; }
 .settings-row {
   display: flex;
   align-items: center;

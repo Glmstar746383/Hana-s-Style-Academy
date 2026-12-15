@@ -1,5 +1,5 @@
 {
-  "version": 37,
+  "version": 38,
   "files": [
     "index.html",
     "manifest.json",
@@ -17,6 +17,16 @@
     "assets/ui/momo_excited.png",
     "assets/ui/momo_teacher.png",
     "assets/ui/momo_amazed.png",
-    "assets/ui/momo_sleepy.png"
+    "assets/ui/momo_sleepy.png",
+    "assets/sound/sfx_click.mp3",
+    "assets/sound/sfx_tab.mp3",
+    "assets/sound/sfx_popup.mp3",
+    "assets/sound/sfx_cancel.mp3",
+    "assets/sound/sfx_equip.mp3",
+    "assets/sound/sfx_reward.mp3",
+    "assets/sound/sfx_coin.mp3",
+    "assets/sound/sfx_spin.mp3",
+    "assets/sound/sfx_star.mp3",
+    "assets/sound/sfx_wrong.mp3"
   ]
 }

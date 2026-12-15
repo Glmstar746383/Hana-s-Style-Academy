@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
     private static final String VIRTUAL_HOST = "hana.local";
     private static final String START_URL = "https://hana.local/index.html";
     private static final String REMOTE_BASE = "https://glmstar746383.github.io/Hana-s-Style-Academy/";
-    private static final int BUNDLED_VERSION = 36;
+    private static final int BUNDLED_VERSION = 38;
     private static final String PREFS_NAME = "hana_updater_prefs";
     private static final String KEY_LOCAL_VERSION = "local_version";
 
@@ -86,14 +86,23 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new Object() {
             @JavascriptInterface
             public void speak(final String text, final String lang, final float rate) {
+                speakWithVolume(text, lang, rate, 1.0f);
+            }
+
+            @JavascriptInterface
+            public void speakWithVolume(final String text, final String lang, final float rate, final float volume) {
                 runOnUiThread(() -> {
                     if (!ttsReady || tts == null || text == null || text.isEmpty()) return;
+                    float v = Math.max(0f, Math.min(1f, volume));
+                    if (v <= 0.001f) { tts.stop(); return; }
                     Locale loc = (lang != null && lang.toLowerCase(Locale.ROOT).startsWith("en"))
                         ? Locale.US
                         : new Locale("vi", "VN");
                     tts.setLanguage(loc);
                     tts.setSpeechRate(rate > 0 ? rate : 0.9f);
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "hana_tts");
+                    Bundle params = new Bundle();
+                    params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, v);
+                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "hana_tts");
                 });
             }
         }, "AndroidTTS");

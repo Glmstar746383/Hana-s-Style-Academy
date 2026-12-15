@@ -3,108 +3,101 @@
 
   var STORAGE_KEY = "dautruong_thoitrang_v2";
   var MUTE_KEY = "dautruong_thoitrang_mute_v1";
+  var AUDIO_PREFS_KEY = "dautruong_thoitrang_audio_v2";
   var DEFAULT_DAILY_HEARTS = 15;
   var MAX_STAMINA = 25;
   var MAX_QUIZ_REFILLS_PER_DAY = 10;
 
   var SoundManager = {
-    muted: false,
-    unlocked: false,
-    pausedBySystem: false,
-    currentBgm: null,
-    bgmAudio: null,
-    sfxCache: {},
+    muted: false, unlocked: false, pausedBySystem: false, currentBgm: null, bgmAudio: null, sfxCache: {},
+    volumes: { bgm: 35, btn: 55, sfx: 65, voice: 100 },
     init: function () {
       try {
         this.muted = localStorage.getItem(MUTE_KEY) === "1";
+        var prefs = JSON.parse(localStorage.getItem(AUDIO_PREFS_KEY) || "{}");
+        var self = this;
+        ["bgm", "btn", "sfx", "voice"].forEach(function (k) {
+          if (prefs[k] !== undefined) self.volumes[k] = Math.max(0, Math.min(100, Math.round(Number(prefs[k]) || 0)));
+        });
       } catch (e) {}
       this.updateBtn();
       var self = this;
       document.addEventListener("pointerdown", function () {
         if (!self.unlocked) {
           self.unlocked = true;
-          if (!self.muted && !self.pausedBySystem && self.currentBgm) {
-            self.playBgm(self.currentBgm);
-          }
+          if (!self.muted && !self.pausedBySystem && self.currentBgm && self.volumes.bgm > 0) self.playBgm(self.currentBgm);
         }
       }, { passive: true });
-      document.addEventListener("visibilitychange", function () {
-        self.setPausedBySystem(document.hidden);
-      });
-      window.addEventListener("pagehide", function () {
-        self.setPausedBySystem(true);
-      });
-      window.addEventListener("blur", function () {
-        self.setPausedBySystem(true);
-      });
-      window.addEventListener("focus", function () {
-        if (!document.hidden) self.setPausedBySystem(false);
+      document.addEventListener("visibilitychange", function () { self.setPausedBySystem(document.hidden); });
+      window.addEventListener("pagehide", function () { self.setPausedBySystem(true); });
+      window.addEventListener("blur", function () { self.setPausedBySystem(true); });
+      window.addEventListener("focus", function () { if (!document.hidden) self.setPausedBySystem(false); });
+    },
+    savePrefs: function () {
+      try { localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(this.volumes)); localStorage.setItem(MUTE_KEY, this.muted ? "1" : "0"); } catch (e) {}
+    },
+    setVolume: function (kind, value) {
+      if (!Object.prototype.hasOwnProperty.call(this.volumes, kind)) return;
+      var v = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+      this.volumes[kind] = v; this.savePrefs(); this.updateSliders();
+      if (kind === "bgm" && this.bgmAudio) {
+        this.bgmAudio.volume = v / 100;
+        if (v === 0) this.bgmAudio.pause();
+        else if (!this.muted && !this.pausedBySystem && this.unlocked && this.bgmAudio.paused) this.bgmAudio.play().catch(function () {});
+      }
+    },
+    getVolume: function (kind) { return this.muted ? 0 : (this.volumes[kind] || 0) / 100; },
+    updateSliders: function () {
+      var self = this;
+      ["bgm", "btn", "sfx", "voice"].forEach(function (k) {
+        var el = document.getElementById("vol-" + k), label = document.getElementById("vol-" + k + "-val");
+        if (el) { el.value = self.volumes[k]; el.disabled = self.muted; }
+        if (label) label.textContent = self.volumes[k] + "%";
       });
     },
     setPausedBySystem: function (paused) {
       this.pausedBySystem = !!paused;
       if (this.pausedBySystem) {
-        if (this.bgmAudio) {
-          try { this.bgmAudio.pause(); } catch (e) {}
-        }
-        var keys = Object.keys(this.sfxCache || {});
-        for (var i = 0; i < keys.length; i++) {
-          try { this.sfxCache[keys[i]].pause(); } catch (e) {}
-        }
-        try {
-          if (window.speechSynthesis) window.speechSynthesis.cancel();
-        } catch (e) {}
-      } else if (!this.muted && this.unlocked && this.currentBgm && this.bgmAudio) {
-        this.bgmAudio.play().catch(function () {});
-      }
+        if (this.bgmAudio) { try { this.bgmAudio.pause(); } catch (e) {} }
+        Object.keys(this.sfxCache).forEach(function (k) { try { this.sfxCache[k].pause(); } catch (e) {} }, this);
+        try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+      } else if (!this.muted && this.unlocked && this.currentBgm && this.bgmAudio && this.volumes.bgm > 0) this.bgmAudio.play().catch(function () {});
     },
     updateBtn: function () {
       var img = document.getElementById("audio-icon-img");
       if (img) img.src = this.muted ? "assets/ui/icon_sound_disable.png" : "assets/ui/icon_sound.png";
       var btn = document.getElementById("btn-settings-audio");
       if (btn) btn.textContent = this.muted ? "🔇 Đang tắt" : "🔊 Đang bật";
+      this.updateSliders();
     },
     toggleMute: function () {
-      this.muted = !this.muted;
-      try {
-        localStorage.setItem(MUTE_KEY, this.muted ? "1" : "0");
-      } catch (e) {}
-      this.updateBtn();
+      this.muted = !this.muted; this.savePrefs(); this.updateBtn();
       if (this.bgmAudio) {
-        if (this.muted) {
-          this.bgmAudio.pause();
-        } else if (this.currentBgm) {
-          this.bgmAudio.play().catch(function () {});
-        }
+        if (this.muted || this.volumes.bgm === 0) this.bgmAudio.pause();
+        else if (this.currentBgm && !this.pausedBySystem && this.unlocked) this.bgmAudio.play().catch(function () {});
       }
     },
     playBgm: function (track) {
       var src = "assets/sound/" + track + ".mp3";
       if (this.currentBgm === track && this.bgmAudio && !this.bgmAudio.paused) return;
       this.currentBgm = track;
-      if (this.bgmAudio) {
-        try { this.bgmAudio.pause(); } catch (e) {}
-      }
-      var audio = new Audio(src);
-      audio.loop = true;
-      audio.volume = 0.35;
-      this.bgmAudio = audio;
-      if (!this.muted && !this.pausedBySystem && this.unlocked) {
-        audio.play().catch(function () {});
-      }
+      if (this.bgmAudio) { try { this.bgmAudio.pause(); } catch (e) {} }
+      var audio = new Audio(src); audio.loop = true; audio.volume = this.volumes.bgm / 100; this.bgmAudio = audio;
+      if (!this.muted && !this.pausedBySystem && this.unlocked && this.volumes.bgm > 0) audio.play().catch(function () {});
     },
-    playSfx: function (name) {
-      if (this.muted) return;
-      var src = "assets/sound/" + name + ".mp3";
+    playSfx: function (name, kind, gainScale) {
+      kind = kind || "sfx"; gainScale = gainScale === undefined ? 1 : Number(gainScale);
+      if (this.muted || this.pausedBySystem) return;
+      var vol = (kind === "btn" ? this.volumes.btn : this.volumes.sfx) / 100 * gainScale;
+      if (vol <= 0) return;
       try {
-        var sfx = this.sfxCache[name] || new Audio(src);
-        this.sfxCache[name] = sfx;
-        sfx.currentTime = 0;
-        sfx.volume = 0.65;
+        var sfx = this.sfxCache[name] || new Audio("assets/sound/" + name + ".mp3");
+        this.sfxCache[name] = sfx; sfx.currentTime = 0; sfx.volume = Math.max(0, Math.min(1, vol));
         sfx.play().catch(function () {});
       } catch (e) {}
     }
   };
+  window.GameAudio = SoundManager;
   var STYLE_LABELS = {
     thanh_lich: "Thanh lịch",
     nang_dong: "Năng động",
@@ -685,7 +678,7 @@
             openNotice("Ải chưa mở khóa", "Em Hana hãy vượt qua ải " + (lvId - 1) + " để mở khóa ải " + lvId + " nhé!");
             return;
           }
-          SoundManager.playSfx("btn_normal");
+          SoundManager.playSfx("btn_normal", "btn");
           openLevelModal(lv);
         };
         nodeFrag.appendChild(btn);
@@ -728,6 +721,7 @@
     if ($("btn-confirm-cancel")) $("btn-confirm-cancel").classList.remove("hidden");
     if ($("btn-confirm-ok")) $("btn-confirm-ok").textContent = okText || "Đồng ý";
     pendingConfirmAction = typeof onConfirm === "function" ? onConfirm : null;
+    SoundManager.playSfx("sfx_popup", "btn");
     if ($("confirm-modal")) $("confirm-modal").classList.remove("hidden");
   }
 
@@ -738,6 +732,7 @@
     if ($("btn-confirm-cancel")) $("btn-confirm-cancel").classList.add("hidden");
     if ($("btn-confirm-ok")) $("btn-confirm-ok").textContent = okText || "Đã hiểu";
     pendingConfirmAction = null;
+    SoundManager.playSfx("sfx_popup", "btn");
     if ($("confirm-modal")) $("confirm-modal").classList.remove("hidden");
   }
 
@@ -931,6 +926,7 @@
           '<img class="archive-tab-icon" src="assets/ui/cat_' + cat.id + '.png" alt="" />' +
           '<span class="archive-tab-label">' + cat.label + "</span>";
         btn.onclick = function () {
+          SoundManager.playSfx("sfx_tab", "btn");
           state.shopCategory = cat.id;
           renderShopTabs();
           renderShopGrid();
@@ -1026,7 +1022,7 @@
                 if (state.save.coins < price) return;
                 state.save.coins -= price;
                 state.save.ownedItems[item.id] = true;
-                SoundManager.playSfx("btn_buy");
+                SoundManager.playSfx("sfx_coin", "sfx");
                 persistSave();
                 updateHud();
                 renderShopGrid();
@@ -1098,6 +1094,7 @@
           '<img class="archive-tab-icon" src="assets/ui/cat_' + cat.id + '.png" alt="" />' +
           '<span class="archive-tab-label">' + cat.label + "</span>";
         btn.onclick = function () {
+          SoundManager.playSfx("sfx_tab", "btn");
           state.currentCategory = cat.id;
           renderCategoryTabs();
           renderItemGrid();
@@ -1190,6 +1187,7 @@
       }
     }
 
+    SoundManager.playSfx("sfx_equip", "sfx", 0.75);
     syncItemGridSelection();
     if (window.StudyQuiz) window.StudyQuiz.speakWardrobeItem(item);
     state.studioActor.render(state.catalog, state.playerOutfit, 0.34);
@@ -1210,7 +1208,7 @@
           if (state.save.coins < price) return;
           state.save.coins -= price;
           state.save.ownedItems[item.id] = true;
-          SoundManager.playSfx("btn_buy");
+          SoundManager.playSfx("sfx_coin", "sfx");
           persistSave();
           updateHud();
           equipStudioItem(item);
@@ -1361,6 +1359,7 @@
       var cur = styleOrder[idx];
       var curOrb = $("orb-" + cur.key);
       if (curOrb) curOrb.classList.add("active");
+      SoundManager.playSfx("sfx_star", "sfx", 0.65);
       $("battle-status-text").textContent = "Đang chấm: " + cur.label + "...";
 
       var curP = Math.round((playerFinal * (idx + 1)) / styleOrder.length);
@@ -1385,7 +1384,8 @@
     var res = evaluateBattleStars(lv, playerScore, oppScore, state.playerOutfit);
     var won = res.won;
     var stars = res.stars;
-    SoundManager.playSfx(won ? "rankget_abc" : "lose");
+    SoundManager.playSfx(won ? "rankget_abc" : "lose", "sfx");
+    if (won) setTimeout(function () { SoundManager.playSfx("sfx_coin", "sfx", 0.85); }, 350);
 
     var rewardCoins = getRewardCoinsByStars(stars);
     state.save.coins += rewardCoins;
@@ -1435,8 +1435,9 @@
     }
     if ($("btn-settings")) {
       $("btn-settings").onclick = function () {
+        SoundManager.playSfx("sfx_popup", "btn");
         SoundManager.updateBtn();
-        var ver = 37;
+        var ver = 38;
         if (window.AndroidUpdater && typeof window.AndroidUpdater.getLocalVersion === "function") {
           ver = window.AndroidUpdater.getLocalVersion();
         }
@@ -1447,14 +1448,26 @@
     }
     if ($("btn-close-settings")) {
       $("btn-close-settings").onclick = function () {
+        SoundManager.playSfx("sfx_cancel", "btn");
         if ($("settings-modal")) $("settings-modal").classList.add("hidden");
       };
     }
     if ($("btn-settings-audio")) {
       $("btn-settings-audio").onclick = function () {
         SoundManager.toggleMute();
+        if (!SoundManager.muted) SoundManager.playSfx("sfx_click", "btn");
       };
     }
+    ["bgm", "btn", "sfx", "voice"].forEach(function (kind) {
+      var slider = $("vol-" + kind);
+      if (!slider) return;
+      slider.oninput = function () { SoundManager.setVolume(kind, slider.value); };
+      slider.onchange = function () {
+        if (kind === "btn") SoundManager.playSfx("sfx_click", "btn");
+        else if (kind === "sfx") SoundManager.playSfx("sfx_star", "sfx");
+        else if (kind === "voice") SoundManager.playSfx("sfx_popup", "sfx");
+      };
+    });
     window.onAppUpdateStatus = function (status, msg) {
       var stEl = $("settings-update-status");
       var btn = $("btn-check-update");
@@ -1463,6 +1476,7 @@
     };
     if ($("btn-check-update")) {
       $("btn-check-update").onclick = function () {
+        SoundManager.playSfx("sfx_click", "btn");
         if (window.AndroidUpdater && typeof window.AndroidUpdater.checkAndUpdate === "function") {
           window.AndroidUpdater.checkAndUpdate();
           return;
@@ -1472,7 +1486,7 @@
         fetch("version.json?t=" + Date.now(), { cache: "no-store" })
           .then(function (r) { return r.json(); })
           .then(function (d) {
-            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 37) + ". Đang làm mới...";
+            if (stEl) stEl.textContent = "Bản mới nhất trên web: v" + (d && d.version ? d.version : 38) + ". Đang làm mới...";
             setTimeout(function () { location.reload(); }, 600);
           })
           .catch(function () {
@@ -1481,6 +1495,7 @@
       };
     }
     $("btn-back").onclick = function () {
+      SoundManager.playSfx("sfx_cancel", "btn");
       if (state.currentScreen === "screen-studio" && state.studioMode === "battle") {
         openMap(state.currentLevel ? state.currentLevel.chapter : undefined);
       } else if (state.currentScreen === "screen-battle") {
@@ -1491,6 +1506,7 @@
     };
 
     $("hud-avatar-wrap").onclick = function () {
+      SoundManager.playSfx("sfx_popup", "btn");
       var totalOwned = 0;
       var allItems = state.catalog ? state.catalog.items : [];
       for (var i = 0; i < allItems.length; i++) {
@@ -1520,11 +1536,13 @@
     };
     if ($("btn-profile-avatar-tap")) {
       $("btn-profile-avatar-tap").onclick = function () {
+        SoundManager.playSfx("sfx_tab", "btn");
         if ($("profile-avatar-actions")) $("profile-avatar-actions").classList.toggle("hidden");
       };
     }
     if ($("btn-close-profile")) {
       $("btn-close-profile").onclick = function () {
+        SoundManager.playSfx("sfx_cancel", "btn");
         if ($("profile-avatar-actions")) $("profile-avatar-actions").classList.add("hidden");
         $("profile-modal").classList.add("hidden");
       };
@@ -1534,7 +1552,7 @@
         if (window.AndroidAvatar && typeof window.AndroidAvatar.pickFromGallery === "function") {
           window.AndroidAvatar.pickFromGallery();
         } else if (location.hostname === "hana.local") {
-          openNotice("Cần cập nhật APK", "Em hãy cài file HanaStyleAcademy.apk bản mới nhất (v36) để dùng tính năng chọn ảnh từ máy nhé!");
+          openNotice("Cần cập nhật APK", "Em hãy cài file HanaStyleAcademy.apk bản mới nhất (v38) để dùng tính năng chọn ảnh từ máy nhé!");
         } else if ($("avatar-file-input")) {
           $("avatar-file-input").click();
         }
@@ -1551,7 +1569,7 @@
         if (window.AndroidAvatar && typeof window.AndroidAvatar.captureFromCamera === "function") {
           window.AndroidAvatar.captureFromCamera();
         } else if (location.hostname === "hana.local") {
-          openNotice("Cần cập nhật APK", "Em hãy cài file HanaStyleAcademy.apk bản mới nhất (v36) để dùng tính năng chụp ảnh trực tiếp nhé!");
+          openNotice("Cần cập nhật APK", "Em hãy cài file HanaStyleAcademy.apk bản mới nhất (v38) để dùng tính năng chụp ảnh trực tiếp nhé!");
         } else if ($("avatar-camera-input")) {
           $("avatar-camera-input").click();
         }
@@ -1565,6 +1583,7 @@
     }
     if ($("btn-avatar-reset")) {
       $("btn-avatar-reset").onclick = function () {
+        SoundManager.playSfx("sfx_cancel", "btn");
         delete state.save.customAvatar;
         persistSave();
         applyAvatarToUi();
@@ -1572,6 +1591,7 @@
       };
     }
     $("btn-parent-corner").onclick = function () {
+      SoundManager.playSfx("sfx_popup", "btn");
       refreshDailyStamina();
       if (window.StudyQuiz) {
         var sp = window.StudyQuiz.getProgress();
@@ -1585,20 +1605,23 @@
       $("parent-modal").classList.remove("hidden");
     };
     $("btn-close-parent").onclick = function () {
+      SoundManager.playSfx("sfx_cancel", "btn");
       $("parent-modal").classList.add("hidden");
     };
     $("hud-stamina-btn").onclick = function () {
+      SoundManager.playSfx("sfx_popup", "btn");
       openEnglishQuizForHearts();
     };
 
     // Home buttons
-    $("btn-go-map").onclick = function () { openMap(); };
-    $("btn-go-shop").onclick = openShop;
-    $("btn-go-wardrobe").onclick = openWardrobe;
+    $("btn-go-map").onclick = function () { SoundManager.playSfx("sfx_click", "btn"); openMap(); };
+    $("btn-go-shop").onclick = function () { SoundManager.playSfx("sfx_click", "btn"); openShop(); };
+    $("btn-go-wardrobe").onclick = function () { SoundManager.playSfx("sfx_click", "btn"); openWardrobe(); };
 
     // Map buttons
     if ($("btn-prev-chapter")) {
       $("btn-prev-chapter").onclick = function () {
+        SoundManager.playSfx("sfx_click", "btn");
         if (state.mapChapter > 1) {
           state.mapChapter--;
           scrollToLevelNode((state.mapChapter - 1) * 20 + 1, false);
@@ -1607,6 +1630,7 @@
     }
     if ($("btn-next-chapter")) {
       $("btn-next-chapter").onclick = function () {
+        SoundManager.playSfx("sfx_click", "btn");
         if (state.mapChapter < state.chapters.length) {
           state.mapChapter++;
           scrollToLevelNode((state.mapChapter - 1) * 20 + 1, false);
@@ -1614,9 +1638,11 @@
       };
     }
     $("btn-jump-current").onclick = function () {
+      SoundManager.playSfx("sfx_click", "btn");
       scrollToLevelNode(state.save.unlockedLevel || 1, false);
     };
     $("btn-chapter-story").onclick = function () {
+      SoundManager.playSfx("sfx_popup", "btn");
       var ch = state.chapters[state.mapChapter - 1];
       if (ch && window.StoryEngine) {
         window.StoryEngine.playChapterIntro(ch, null, {
@@ -1628,9 +1654,11 @@
 
     // Level modal
     $("btn-close-lv-modal").onclick = function () {
+      SoundManager.playSfx("sfx_cancel", "btn");
       $("level-modal").classList.add("hidden");
     };
     $("btn-enter-level").onclick = function () {
+      SoundManager.playSfx("sfx_click", "btn");
       if (!state.previewLevel) return;
       $("level-modal").classList.add("hidden");
       trySpendStaminaAndEnterLevel(state.previewLevel);
@@ -1638,24 +1666,28 @@
 
     // Shop filter
     $("btn-shop-filter").onclick = function () {
+      SoundManager.playSfx("sfx_tab", "btn");
       state.shopOnlyUnowned = !state.shopOnlyUnowned;
       renderShopGrid();
     };
 
     // Studio buttons
     $("btn-reset-outfit").onclick = function () {
+      SoundManager.playSfx("sfx_cancel", "btn");
       state.playerOutfit = buildDefaultOutfit();
       renderItemGrid();
       state.studioActor.render(state.catalog, state.playerOutfit, 0.34);
     };
-    $("btn-studio-to-shop").onclick = openShop;
+    $("btn-studio-to-shop").onclick = function () { SoundManager.playSfx("sfx_click", "btn"); openShop(); };
     $("btn-save-wardrobe").onclick = function () {
+      SoundManager.playSfx("sfx_reward", "sfx");
       state.save.homeOutfit = cloneOutfit(state.playerOutfit);
       persistSave();
       openNotice("Đã lưu trang phục", "Đã lưu trang phục mới cho em Hana rồi!", "Tuyệt vời");
       openHome();
     };
     $("btn-hint").onclick = function () {
+      SoundManager.playSfx("sfx_popup", "btn");
       var lv = state.currentLevel;
       if (!lv) return;
       $("hint-title").textContent = "Ải " + lv.id + ": " + lv.title;
@@ -1666,17 +1698,20 @@
       $("hint-modal").classList.remove("hidden");
     };
     $("btn-close-hint").onclick = function () {
+      SoundManager.playSfx("sfx_cancel", "btn");
       $("hint-modal").classList.add("hidden");
     };
     ensureConfirmModal();
     if ($("btn-confirm-cancel")) {
       $("btn-confirm-cancel").onclick = function () {
+        SoundManager.playSfx("sfx_cancel", "btn");
         pendingConfirmAction = null;
         if ($("confirm-modal")) $("confirm-modal").classList.add("hidden");
       };
     }
     if ($("btn-confirm-ok")) {
       $("btn-confirm-ok").onclick = function () {
+        SoundManager.playSfx("sfx_click", "btn");
         var fn = pendingConfirmAction;
         pendingConfirmAction = null;
         if ($("confirm-modal")) $("confirm-modal").classList.add("hidden");
@@ -1689,7 +1724,7 @@
         "Em Hana đã phối đồ xong và chắc chắn muốn thi đấu chưa?",
         "Chắc chắn",
         function () {
-          SoundManager.playSfx("camera");
+          SoundManager.playSfx("camera", "sfx");
           startBattle();
         }
       );
@@ -1697,12 +1732,15 @@
 
     // Battle result buttons
     $("btn-retry-dress").onclick = function () {
+      SoundManager.playSfx("sfx_click", "btn");
       if (state.currentLevel) trySpendStaminaAndEnterLevel(state.currentLevel);
     };
     $("btn-battle-map").onclick = function () {
+      SoundManager.playSfx("sfx_click", "btn");
       openMap(state.currentLevel ? state.currentLevel.chapter : undefined);
     };
     $("btn-next-theme").onclick = function () {
+      SoundManager.playSfx("sfx_click", "btn");
       if (!state.currentLevel) return;
       var nextLv = state.levelsById[state.currentLevel.id + 1];
       if (nextLv) trySpendStaminaAndEnterLevel(nextLv);

@@ -63,17 +63,17 @@
     if (!text) return;
     var useLang = lang || "vi-VN";
     var useRate = rate || (useLang === "en-US" ? 0.85 : 0.95);
+    var vol = (global.GameAudio && typeof global.GameAudio.getVolume === "function") ? global.GameAudio.getVolume("voice") : 1;
+    if (vol <= 0) return;
     try {
-      if (global.AndroidTTS && typeof global.AndroidTTS.speak === "function") {
-        global.AndroidTTS.speak(String(text), String(useLang), Number(useRate));
-        return;
+      if (global.AndroidTTS && typeof global.AndroidTTS.speakWithVolume === "function") {
+        global.AndroidTTS.speakWithVolume(String(text), String(useLang), Number(useRate), Number(vol)); return;
       }
+      if (global.AndroidTTS && typeof global.AndroidTTS.speak === "function") { global.AndroidTTS.speak(String(text), String(useLang), Number(useRate)); return; }
       if (!global.speechSynthesis || typeof global.SpeechSynthesisUtterance !== "function") return;
       global.speechSynthesis.cancel();
       var u = new global.SpeechSynthesisUtterance(text);
-      u.lang = useLang;
-      u.rate = useRate;
-      u.pitch = 1.05;
+      u.lang = useLang; u.rate = useRate; u.pitch = 1.05; u.volume = Math.max(0, Math.min(1, vol));
       global.speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -240,6 +240,7 @@
 
     if (optVal === q.answer) {
       clearTimers();
+      if (global.GameAudio) global.GameAudio.playSfx("sfx_star", "sfx");
       setMomoMood("happy");
       btn.classList.add("correct");
       st.correct += 1;
@@ -260,6 +261,7 @@
       return;
     }
 
+    if (global.GameAudio) global.GameAudio.playSfx("sfx_wrong", "sfx");
     session.hadWrongOnCurrent = true;
     st.streak = 0;
     st.wrongStreak += 1;
@@ -294,6 +296,7 @@
 
   function finishSession() {
     clearTimers();
+    if (global.GameAudio) global.GameAudio.playSfx("sfx_reward", "sfx");
     setMomoMood("excited");
     session.finished = true;
     session.locked = true;
@@ -313,6 +316,7 @@
   }
 
   function runMysterySpinner() {
+    if (global.GameAudio) global.GameAudio.playSfx("sfx_spin", "sfx", 0.75);
     setMomoMood("amazed");
     var spinBox = document.getElementById("eq-spinner-box");
     var qBody = document.getElementById("eq-question-body");
@@ -371,8 +375,8 @@
       onReward: onReward
     };
 
-    document.getElementById("btn-eq-close").onclick = closeModal;
-    document.getElementById("btn-eq-done").onclick = closeModal;
+    document.getElementById("btn-eq-close").onclick = function () { if (global.GameAudio) global.GameAudio.playSfx("sfx_cancel", "btn"); closeModal(); };
+    document.getElementById("btn-eq-done").onclick = function () { if (global.GameAudio) global.GameAudio.playSfx("sfx_coin", "sfx"); closeModal(); };
     document.getElementById("english-quiz-modal").classList.remove("hidden");
     runMysterySpinner();
   }

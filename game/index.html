@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ff8dad" />
   <title>Đấu Trường Thời Trang</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="css/style.css?v=37" />
+  <link rel="stylesheet" href="css/style.css?v=38" />
 </head>
 <body>
   <div id="app">
@@ -335,8 +335,14 @@
           </div>
           <div class="settings-row">
             <span>Phiên bản hiện tại</span>
-            <strong id="settings-version" class="settings-ver-pill">v37 • Offline</strong>
+            <strong id="settings-version" class="settings-ver-pill">v38 • Offline</strong>
           </div>
+        </div>
+        <div class="settings-sliders">
+          <div class="settings-slider-row"><div class="settings-slider-head"><span>🎵 Nhạc nền</span><span id="vol-bgm-val" class="settings-slider-val">35%</span></div><input type="range" id="vol-bgm" class="settings-slider" min="0" max="100" step="5" value="35" /></div>
+          <div class="settings-slider-row"><div class="settings-slider-head"><span>🔘 Âm thanh nút</span><span id="vol-btn-val" class="settings-slider-val">55%</span></div><input type="range" id="vol-btn" class="settings-slider" min="0" max="100" step="5" value="55" /></div>
+          <div class="settings-slider-row"><div class="settings-slider-head"><span>✨ Hiệu ứng game</span><span id="vol-sfx-val" class="settings-slider-val">65%</span></div><input type="range" id="vol-sfx" class="settings-slider" min="0" max="100" step="5" value="65" /></div>
+          <div class="settings-slider-row"><div class="settings-slider-head"><span>🗣️ Giọng đọc học</span><span id="vol-voice-val" class="settings-slider-val">100%</span></div><input type="range" id="vol-voice" class="settings-slider" min="0" max="100" step="5" value="100" /></div>
         </div>
         <div class="settings-update-box">
           <div class="settings-update-hint">Game chạy offline hoàn toàn. Khi có bản mới, bật WiFi/4G rồi bấm nút bên dưới để cập nhật:</div>
@@ -362,13 +368,13 @@
     </div>
   </div>
 
-  <script src="data/catalog.js?v=37"></script>
-  <script src="data/levels.js?v=37"></script>
-  <script src="data/curriculum_grade2_all.js?v=37"></script>
-  <script src="js/anime-character.js?v=37"></script>
-  <script src="js/story.js?v=37"></script>
-  <script src="js/study-quiz.js?v=37"></script>
-  <script src="js/app.js?v=37"></script>
+  <script src="data/catalog.js?v=38"></script>
+  <script src="data/levels.js?v=38"></script>
+  <script src="data/curriculum_grade2_all.js?v=38"></script>
+  <script src="js/anime-character.js?v=38"></script>
+  <script src="js/story.js?v=38"></script>
+  <script src="js/study-quiz.js?v=38"></script>
+  <script src="js/app.js?v=38"></script>
   <script>
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

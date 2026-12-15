@@ -180,6 +180,7 @@
     }
 
     nextBtn.onclick = function () {
+      if (global.GameAudio) global.GameAudio.playSfx("sfx_tab", "btn");
       idx++;
       if (idx >= lines.length) {
         close();
@@ -187,7 +188,7 @@
         renderLine();
       }
     };
-    skipBtn.onclick = close;
+    skipBtn.onclick = function () { if (global.GameAudio) global.GameAudio.playSfx("sfx_cancel", "btn"); close(); };
 
     renderLine();
     overlay.classList.remove("hidden");
